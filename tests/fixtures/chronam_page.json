@@ -1,13 +1,33 @@
 {
-  "pagination": {"next": null, "total": 1},
+  "pagination": {
+    "next": null,
+    "total": 1
+  },
   "results": [
     {
-      "id": "https://www.loc.gov/resource/sn84020558/1912-03-01/ed-1/?sp=3",
-      "date": "1912-03-01",
-      "partof_title": ["arizona republican (phoenix, ariz.) 1890-1930"],
-      "location_city": ["phoenix"],
-      "number_lccn": ["sn84020558"],
-      "full_text": "THE NEW CANAL WILL WATER TEN THOUSAND ACRES OF DESERT LAND"
+      "id": "http://www.loc.gov/resource/sn83025332/1942-06-25/ed-1/?sp=1",
+      "url": "https://www.loc.gov/resource/sn83025332/1942-06-25/ed-1/?sp=1&q=irrigation+canal",
+      "date": "1942-06-25",
+      "partof_title": [
+        "official daily press bulletin (poston, arizona) 1942-1942"
+      ],
+      "location_city": [
+        "poston"
+      ],
+      "location_county": [
+        "yuma"
+      ],
+      "location_state": [
+        "arizona"
+      ],
+      "number_lccn": [
+        "sn83025332"
+      ],
+      "description": [
+        "Tdbuss EBdJDELESirnEJ 11 i k i1 i i i 4Ln f B S31 K y PUBLISHED EVERY DAY EXCEPT MONDAY BY THE 7AR RELOCATION AUTHORITY AT P03T0N ARIZ VOL II ednesday June 35 192 NO 12 Av Tr1 T7 conNG SOON IPO SHOW W"
+      ],
+      "title": "Image 1 of Official daily press bulletin (Poston, Arizona), June 25, 1942",
+      "word_coordinates_url": "https://tile.loc.gov/text-services/word-coordinates-service?format=alto_xml&segment=%2Fservice%2Fsgp%2Fsgpbatches%2Fbatch_dlc_dupontcircle_ver01%2Fdata%2Fsn83025332%2F00237288610%2F1942062501%2F0184.xml&q=irrigation+canal&relevant_snippet=1"
     }
   ]
 }

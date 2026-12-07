@@ -2,7 +2,12 @@ import datetime as dt
 
 from conftest import FakeSession
 
-from azcorpus.connectors.chronam import ChronAmConnector, native_id_from_url
+from azcorpus.connectors.chronam import (
+    ChronAmConnector,
+    decade_ranges,
+    fulltext_url,
+    native_id_from_url,
+)
 from azcorpus.connectors.openalex import OpenAlexConnector, rebuild_abstract
 
 
@@ -46,32 +51,55 @@ def test_chronam_native_id():
     assert native_id_from_url(url) == "sn84020558/1912-03-01/ed-1/seq-3"
 
 
+def test_chronam_fulltext_url():
+    snippet_url = (
+        "https://tile.loc.gov/text-services/word-coordinates-service?format=alto_xml"
+        "&segment=%2Fservice%2Fx%2F0184.xml&q=canal&relevant_snippet=1"
+    )
+    url = fulltext_url(snippet_url)
+    assert "segment=%2Fservice%2Fx%2F0184.xml" in url and "full_text=1" in url
+    assert "relevant_snippet" not in url and "q=" not in url
+    assert fulltext_url(None) is None
+
+
 def test_chronam_fetch(load_fixture):
-    session = FakeSession(load_fixture("chronam_page.json"))
+    # Fixtures are trimmed copies of live loc.gov responses (Dec 2026).
+    session = FakeSession(load_fixture("chronam_page.json"), load_fixture("chronam_fulltext.json"))
     conn = ChronAmConnector(session=session)
     conn.min_interval = 0
-    docs = list(conn.fetch("canal", start_year=1900, end_year=1920))
+    docs = list(conn.fetch("irrigation", start_year=1942, end_year=1942))
 
     assert len(docs) == 1
     doc = docs[0]
-    assert doc.doc_id == "chronam:sn84020558/1912-03-01/ed-1/seq-3"
-    assert "CANAL" in doc.text
-    assert doc.jurisdiction == ["AZ", "Phoenix"]
-    assert doc.releasable is True
+    assert doc.doc_id == "chronam:sn83025332/1942-06-25/ed-1/seq-1"
+    assert doc.url.startswith("https://")
+    assert "WAR RELOCATION AUTHORITY" in doc.text.replace("7AR", "WAR")
+    assert doc.extra["text_is_snippet"] is False
+    assert doc.jurisdiction == ["AZ", "Poston"]
+    assert doc.date == dt.date(1942, 6, 25)
     _, params = session.calls[0]
     assert params["fa"] == "location_state:arizona"
-    assert params["dates"] == "1900/1920"
+    assert params["dates"] == "1940/1949"
+    assert "full_text=1" in session.calls[1][0]
 
 
-def test_chronam_falls_back_to_page_record():
-    search = {
-        "pagination": {"next": None},
-        "results": [{"id": "https://www.loc.gov/resource/sn1/1910-01-01/ed-1/?sp=1", "date": "1910-01-01"}],
-    }
-    record = {"page": [{"fulltext_file": "https://tile.loc.gov/text/sn1.txt"}]}
-    session = FakeSession(search, record, "OCR TEXT")
+def test_chronam_keeps_snippet_when_text_missing(load_fixture):
+    session = FakeSession(load_fixture("chronam_page.json"), {})
     conn = ChronAmConnector(session=session)
     conn.min_interval = 0
     (doc,) = conn.fetch("x")
-    assert doc.text == "OCR TEXT"
-    assert session.calls[1][0].endswith("?sp=1&fo=json")
+    assert doc.text and doc.extra["text_is_snippet"] is True
+
+
+def test_chronam_decade_ranges():
+    assert decade_ranges(None, None) == [None]
+    assert decade_ranges(1905, 1921) == ["1900/1909", "1910/1919", "1920/1929"]
+
+
+def test_chronam_trims_to_exact_years(load_fixture):
+    # The fixture page is dated 1942: outside 1940-1941, so dropped without fetching text.
+    session = FakeSession(load_fixture("chronam_page.json"))
+    conn = ChronAmConnector(session=session)
+    conn.min_interval = 0
+    assert list(conn.fetch("x", start_year=1940, end_year=1941)) == []
+    assert len(session.calls) == 1
