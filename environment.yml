@@ -1,0 +1,18 @@
+# Conda environment for the azcorpus pipeline.
+#   conda env create -f environment.yml      (run from the repo root)
+#   conda activate azcorpus
+# Update after pulling changes:  conda env update -f environment.yml --prune
+name: azcorpus
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - pydantic>=2.5
+  - pyarrow>=14
+  - requests>=2.31
+  - pyyaml>=6
+  - pandas
+  - pytest>=8
+  - pip
+  - pip:
+      - -e .   # installs the azcorpus package and the `azcorpus` command

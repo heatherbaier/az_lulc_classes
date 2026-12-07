@@ -28,6 +28,12 @@ round, so the pipeline can be split into its own repo later if needed.
 uv venv && uv pip install -e ".[dev]"
 ```
 
+Or with conda (e.g. on the HPC), from the repo root:
+
+```bash
+conda env create -f environment.yml && conda activate azcorpus
+```
+
 Optional API keys go in environment variables (e.g. `OPENALEX_API_KEY`); never commit them.
 
 ## Usage
@@ -35,7 +41,7 @@ Optional API keys go in environment variables (e.g. `OPENALEX_API_KEY`); never c
 ```bash
 azcorpus list                                    # available connectors
 azcorpus fetch openalex -q '"Maricopa County" AND "land use"' --max 50
-azcorpus fetch chronam -q "irrigation canal" -p start_year=1900 -p end_year=1920
+azcorpus fetch chronam -q irrigation -p start_year=1910 -p end_year=1912 --max 5
 azcorpus fetch openalex --config sources/queries.yaml
 azcorpus status                                  # summary of fetch runs
 pytest
