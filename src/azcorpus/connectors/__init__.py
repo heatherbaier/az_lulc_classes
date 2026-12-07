@@ -1,0 +1,23 @@
+"""Connector registry. To add a source: write a Connector subclass and list it here."""
+
+from azcorpus.connectors.base import Connector
+from azcorpus.connectors.chronam import ChronAmConnector
+from azcorpus.connectors.openalex import OpenAlexConnector
+
+REGISTRY: dict[str, type[Connector]] = {
+    c.name: c
+    for c in (
+        OpenAlexConnector,
+        ChronAmConnector,
+    )
+}
+
+
+def get_connector(name: str) -> type[Connector]:
+    try:
+        return REGISTRY[name]
+    except KeyError:
+        raise SystemExit(f"Unknown source '{name}'. Available: {', '.join(sorted(REGISTRY))}")
+
+
+__all__ = ["Connector", "REGISTRY", "get_connector"]

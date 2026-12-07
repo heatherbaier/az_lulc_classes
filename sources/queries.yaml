@@ -1,0 +1,36 @@
+# Starter queries per connector, for `azcorpus fetch <source> --config sources/queries.yaml`.
+# These are a first pass meant to be revised: Part B's seed vocabulary should drive them.
+# `defaults` apply to every query in a section; a query entry can override any key.
+
+openalex:
+  defaults:
+    from_year: 1980
+  queries:
+    # OpenAlex search supports AND / OR / quoted phrases.
+    - '(Phoenix OR Tucson OR "Maricopa County" OR "Pinal County") AND ("land use" OR "land cover")'
+    - 'Arizona AND (fallowing OR "agricultural retirement" OR "ag-to-urban")'
+    - 'Arizona AND (groundwater OR "active management area") AND (urbanization OR agriculture)'
+    - '(Phoenix OR Tucson) AND ("urban heat" OR xeriscape OR "desert landscaping")'
+    - 'Arizona AND ("utility-scale solar" OR "solar farm" OR "solar development")'
+    - '"Sonoran Desert" AND (urbanization OR "land use change" OR "desert conversion")'
+    - '"Central Arizona" AND ("land cover" OR classification OR "remote sensing")'
+    - 'Arizona AND (mining OR "mine reclamation") AND "land use"'
+    - '"("Salt River" OR "Gila River") AND (riparian OR canal OR irrigation) AND Arizona'
+
+chronam:
+  # Multi-word queries behave close to phrases on loc.gov, so use single terms.
+  defaults:
+    state: arizona
+  queries:
+    - irrigation
+    - canal
+    - reclamation
+    - homestead
+    - alfalfa
+    - cotton
+    - subdivision
+    - townsite
+    - smelter
+    - grazing
+    - orchard
+    - reservoir

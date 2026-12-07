@@ -1,0 +1,120 @@
+"""OpenAlex works: research abstracts.
+
+API docs: https://developers.openalex.org/ . OpenAlex has no filter on where a study
+took place, so queries combine land terms with place names, and jurisdiction is
+assigned later from the text.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+from collections.abc import Iterator
+from typing import Any
+
+from azcorpus.connectors.base import Connector
+from azcorpus.schema import Document, SourceType, parse_date
+
+log = logging.getLogger(__name__)
+
+API_URL = "https://api.openalex.org/works"
+SELECT = ",".join(
+    [
+        "id", "doi", "display_name", "publication_date", "publication_year", "language",
+        "authorships", "primary_location", "abstract_inverted_index", "type",
+    ]
+)
+# Licenses under which we may redistribute abstract text.
+OPEN_LICENSES = {"cc-by", "cc0", "public-domain", "cc-by-sa"}
+
+
+def rebuild_abstract(inverted_index: dict[str, list[int]] | None) -> str | None:
+    """Turn OpenAlex's {word: [positions]} index back into plain text."""
+    if not inverted_index:
+        return None
+    positions = [(pos, word) for word, poss in inverted_index.items() for pos in poss]
+    return " ".join(word for _, word in sorted(positions))
+
+
+class OpenAlexConnector(Connector):
+    name = "openalex"
+    source_type = SourceType.RESEARCH
+    min_interval = 0.15  # well under OpenAlex's 10 requests/s
+
+    def __init__(self, *args: Any, api_key: str | None = None, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.api_key = api_key or os.environ.get("OPENALEX_API_KEY")
+
+    def fetch(
+        self,
+        query: str,
+        max_results: int | None = None,
+        from_year: int | None = None,
+        to_year: int | None = None,
+        filters: str | None = None,
+        **_: Any,
+    ) -> Iterator[Document]:
+        """Full-text search over title/abstract. `filters` is a raw OpenAlex filter string."""
+        filter_parts = ["has_abstract:true"]
+        if from_year:
+            filter_parts.append(f"from_publication_date:{from_year}-01-01")
+        if to_year:
+            filter_parts.append(f"to_publication_date:{to_year}-12-31")
+        if filters:
+            filter_parts.append(filters)
+
+        params: dict[str, Any] = {
+            "search": query,
+            "filter": ",".join(filter_parts),
+            "select": SELECT,
+            "per-page": 200,
+            "cursor": "*",
+        }
+        if self.api_key:
+            params["api_key"] = self.api_key
+
+        yielded = 0
+        while params["cursor"]:
+            data = self.get_json(API_URL, params)
+            for work in data.get("results", []):
+                doc = self.to_document(work, query)
+                if doc is None:
+                    continue
+                yield doc
+                yielded += 1
+                if max_results and yielded >= max_results:
+                    return
+            params["cursor"] = data.get("meta", {}).get("next_cursor")
+            if not data.get("results"):
+                break
+
+    def to_document(self, work: dict[str, Any], query: str | None = None) -> Document | None:
+        abstract = rebuild_abstract(work.get("abstract_inverted_index"))
+        if not abstract:
+            return None
+        native_id = work["id"].rsplit("/", 1)[-1]
+        location = work.get("primary_location") or {}
+        source = location.get("source") or {}
+        license_ = location.get("license")
+        return Document(
+            doc_id=Document.make_id(self.name, native_id),
+            source=self.name,
+            native_id=native_id,
+            source_type=self.source_type,
+            title=work.get("display_name"),
+            url=work.get("doi") or location.get("landing_page_url") or work["id"],
+            date=parse_date(work.get("publication_date")),
+            year=work.get("publication_year"),
+            publisher=source.get("display_name"),
+            authors=[
+                a["author"]["display_name"]
+                for a in work.get("authorships") or []
+                if a.get("author", {}).get("display_name")
+            ],
+            language=work.get("language"),
+            text=abstract,
+            license=license_,
+            releasable=license_ in OPEN_LICENSES,
+            query=query,
+            extra={"work_type": work.get("type"), "doi": work.get("doi")},
+        )

@@ -1,0 +1,30 @@
+{
+  "meta": {"count": 2, "next_cursor": null},
+  "results": [
+    {
+      "id": "https://openalex.org/W1111111111",
+      "doi": "https://doi.org/10.0000/example.1",
+      "display_name": "Agricultural fallowing and groundwater in central Arizona",
+      "publication_date": "2019-06-15",
+      "publication_year": 2019,
+      "language": "en",
+      "type": "article",
+      "authorships": [{"author": {"display_name": "A. Researcher"}}, {"author": {}}],
+      "primary_location": {
+        "landing_page_url": "https://example.org/a1",
+        "license": "cc-by",
+        "source": {"display_name": "Example Journal of Land Use"}
+      },
+      "abstract_inverted_index": {"Fallowing": [0], "expanded": [1], "near": [2], "Phoenix.": [3]}
+    },
+    {
+      "id": "https://openalex.org/W2222222222",
+      "doi": null,
+      "display_name": "No abstract here",
+      "publication_date": "2001-01-01",
+      "publication_year": 2001,
+      "primary_location": null,
+      "abstract_inverted_index": null
+    }
+  ]
+}
