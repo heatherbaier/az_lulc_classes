@@ -87,7 +87,7 @@ def cmd_list(_: argparse.Namespace) -> None:
     for name, cls in sorted(REGISTRY.items()):
         doc = (sys.modules[cls.__module__].__doc__ or "").strip()
         summary = doc.splitlines()[0] if doc else ""
-        print(f"{name:12s} {cls.source_type.value:12s} {summary}")
+        print(f"{name:18s} {cls.source_type.value:12s} {summary}")
 
 
 def cmd_status(_: argparse.Namespace) -> None:

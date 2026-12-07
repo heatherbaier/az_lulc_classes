@@ -51,14 +51,16 @@ class Connector(ABC):
         session.mount("http://", HTTPAdapter(max_retries=retry))
         return session
 
-    def get(self, url: str, params: dict[str, Any] | None = None) -> requests.Response:
+    def get(
+        self, url: str, params: dict[str, Any] | None = None, allow_redirects: bool = True
+    ) -> requests.Response:
         """Rate-limited GET; raises on HTTP errors (after retries)."""
         wait = self.min_interval - (time.monotonic() - self._last_request)
         if wait > 0:
             time.sleep(wait)
         self._last_request = time.monotonic()
         log.debug("GET %s %s", url, params)
-        resp = self.session.get(url, params=params, timeout=60)
+        resp = self.session.get(url, params=params, timeout=60, allow_redirects=allow_redirects)
         resp.raise_for_status()
         return resp
 
@@ -68,3 +70,12 @@ class Connector(ABC):
     @abstractmethod
     def fetch(self, query: str, max_results: int | None = None, **params: Any) -> Iterator[Document]:
         """Yield documents matching `query`. `params` are source-specific filters."""
+
+
+def as_list(value: list[str] | str | None) -> list[str]:
+    """Normalize a list option: YAML gives lists, `-p key=a,b` gives a comma string."""
+    if not value:
+        return []
+    if isinstance(value, str):
+        return [v.strip() for v in value.split(",") if v.strip()]
+    return list(value)

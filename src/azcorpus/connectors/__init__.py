@@ -2,6 +2,9 @@
 
 from azcorpus.connectors.base import Connector
 from azcorpus.connectors.chronam import ChronAmConnector
+from azcorpus.connectors.federal_register import FederalRegisterConnector
+from azcorpus.connectors.legiscan import LegiScanConnector
+from azcorpus.connectors.nepatec import NepatecConnector
 from azcorpus.connectors.openalex import OpenAlexConnector
 
 REGISTRY: dict[str, type[Connector]] = {
@@ -9,6 +12,9 @@ REGISTRY: dict[str, type[Connector]] = {
     for c in (
         OpenAlexConnector,
         ChronAmConnector,
+        FederalRegisterConnector,
+        NepatecConnector,
+        LegiScanConnector,
     )
 }
 
