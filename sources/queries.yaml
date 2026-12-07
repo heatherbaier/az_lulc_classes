@@ -34,3 +34,47 @@ chronam:
     - grazing
     - orchard
     - reservoir
+
+federal_register:
+  # Search syntax: "phrase", a | b for OR, -term to exclude. Results are noisy
+  # (e.g. routine Reclamation status reports), so the passage filter matters here.
+  defaults:
+    from_year: 1994
+    agencies:
+      - land-management-bureau
+      - reclamation-bureau
+      - forest-service
+      - fish-and-wildlife-service
+      - indian-affairs-bureau
+      - national-park-service
+      - army-department
+      - federal-energy-regulatory-commission
+      - environmental-protection-agency
+  queries:
+    - '"Arizona" ("land use" | "resource management plan" | "land use plan")'
+    - '"Arizona" ("environmental impact statement" | "environmental assessment") -"status report"'
+    - '"Arizona" (groundwater | fallowing | "irrigation district")'
+    - '"Arizona" ("solar energy" | "transmission line" | "right-of-way")'
+    - '"Arizona" (grazing | allotment | rangeland)'
+    - '"Arizona" (mine | mining | "mineral withdrawal")'
+    - '"Colorado River" (Arizona) (shortage | "system conservation" | "drought contingency")'
+
+nepatec:
+  # `query` is the state to keep. Needs Hugging Face access to PNNL/NEPATEC2.0
+  # (accept the terms on the dataset page, then `huggingface-cli login`).
+  # Scans ~20 GB, so run on the HPC. Add `local_dir:` to read an existing download.
+  defaults:
+    processes: [CE, EA, EIS]
+    main_only: false
+  queries:
+    - arizona
+
+legiscan:
+  # `query` is a regex choosing which bills get full text (1 API query each).
+  # All other bills are still kept as title + description. Needs LEGISCAN_API_KEY.
+  defaults:
+    state: AZ
+    from_year: 2010
+    max_text_queries: 1500
+  queries:
+    - 'groundwater|land use|zoning|annex|subdivision|agricultur|irrigat|solar|wildlife|state land|water|mining|urban heat|xeriscap|development|housing'
