@@ -1,0 +1,13 @@
+{
+  "pagination": {"next": null, "total": 1},
+  "results": [
+    {
+      "id": "https://www.loc.gov/resource/sn84020558/1912-03-01/ed-1/?sp=3",
+      "date": "1912-03-01",
+      "partof_title": ["arizona republican (phoenix, ariz.) 1890-1930"],
+      "location_city": ["phoenix"],
+      "number_lccn": ["sn84020558"],
+      "full_text": "THE NEW CANAL WILL WATER TEN THOUSAND ACRES OF DESERT LAND"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+[project]
+name = "azcorpus"
+version = "0.1.0"
+description = "Regional text corpus pipeline for a text-derived Southwest LULC class scheme"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "pydantic>=2.5",
+    "pyarrow>=14",
+    "requests>=2.31",
+    "pyyaml>=6",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+# Installed later, when the shared stages are implemented.
+extract = ["docling", "ocrmypdf"]
+dedup = ["datasketch"]
+
+[project.scripts]
+azcorpus = "azcorpus.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/azcorpus"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
