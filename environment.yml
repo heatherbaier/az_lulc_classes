@@ -11,7 +11,7 @@ dependencies:
   - pyarrow>=14
   - requests>=2.31
   - pyyaml>=6
-  - huggingface_hub>=0.24
+  - huggingface_hub>=1.0
   - pandas
   - pytest>=8
   - pip

@@ -52,7 +52,7 @@ Notes:
 - **NEPATEC** scans ~20 GB of JSONL, so run it on the HPC. The download cache goes to
   `$AZCORPUS_DATA/cache/huggingface` unless `HF_HOME` is set. One-time setup:
   accept the terms at https://huggingface.co/datasets/PNNL/NEPATEC2.0, then
-  `huggingface-cli login`.
+  `hf auth login`.
 - **LegiScan** spends 1 query per session plus 1 per bill whose full text is fetched
   (free tier: 30,000/month). The run log reports queries used.
 

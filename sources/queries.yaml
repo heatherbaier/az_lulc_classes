@@ -61,7 +61,7 @@ federal_register:
 
 nepatec:
   # `query` is the state to keep. Needs Hugging Face access to PNNL/NEPATEC2.0
-  # (accept the terms on the dataset page, then `huggingface-cli login`).
+  # (accept the terms on the dataset page, then `hf auth login`).
   # Scans ~20 GB, so run on the HPC. Add `local_dir:` to read an existing download.
   defaults:
     processes: [CE, EA, EIS]

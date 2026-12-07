@@ -2,7 +2,7 @@
 
 Dataset: https://huggingface.co/datasets/PNNL/NEPATEC2.0 (CC0). It is gated: log in
 to Hugging Face, accept the terms on the dataset page, then either run
-`huggingface-cli login` or set HF_TOKEN.
+`hf auth login` or set HF_TOKEN.
 
 The dataset is ~500 JSONL files (EIS alone is ~16 GB), one NEPA project per line.
 This connector streams one file at a time, keeps projects located in the target
@@ -108,7 +108,7 @@ class NepatecConnector(Connector):
         processes: subset of CE, EA, EIS.
         agencies:  folder names to keep, e.g. ['BLM', 'USDA'] (default: all).
         main_only: keep only files flagged as the main document (drops appendices).
-        local_dir: read an existing download (e.g. from `huggingface-cli download`)
+        local_dir: read an existing download (e.g. from `hf download`)
                    instead of fetching from Hugging Face.
         delete_after: delete each downloaded file once processed, to save disk.
         """
@@ -240,7 +240,7 @@ class NepatecConnector(Connector):
         except GatedRepoError:
             raise SystemExit(
                 f"No access to {REPO_ID}. Accept the terms at https://huggingface.co/datasets/{REPO_ID} "
-                "while logged in, then run `huggingface-cli login` (or set HF_TOKEN) and retry."
+                "while logged in, then run `hf auth login` (or set HF_TOKEN) and retry."
             ) from None
 
 
