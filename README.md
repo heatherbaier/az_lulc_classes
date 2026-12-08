@@ -42,7 +42,7 @@ API keys and logins go in environment variables or your own config, never in the
 
 | Connector | What | Access needed | Tested live |
 |---|---|---|---|
-| `openalex` | Research abstracts | none (`OPENALEX_API_KEY` optional) | yes |
+| `openalex` | Research abstracts | none; free `OPENALEX_API_KEY` needed past 10,000 results per query | yes |
 | `chronam` | Historical newspaper pages (LoC) | none | yes |
 | `federal_register` | Federal rules and notices, 1994+ | none | yes (abstracts; see below) |
 | `nepatec` | Federal NEPA documents (PNNL NEPATEC 2.0) | Hugging Face login + accept dataset terms | no (gated) |

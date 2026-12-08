@@ -24,6 +24,8 @@ SELECT = ",".join(
         "authorships", "primary_location", "abstract_inverted_index", "type",
     ]
 )
+PER_PAGE = 200
+NO_KEY_LIMIT = 10_000  # results reachable with page= paging when no API key is set
 # Licenses under which we may redistribute abstract text.
 OPEN_LICENSES = {"cc-by", "cc0", "public-domain", "cc-by-sa"}
 
@@ -43,6 +45,7 @@ class OpenAlexConnector(Connector):
 
     def __init__(self, *args: Any, api_key: str | None = None, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
+        # Free key: https://openalex.org/settings/api-key. Needed to page past 10,000 results.
         self.api_key = api_key or os.environ.get("OPENALEX_API_KEY")
 
     def fetch(
@@ -78,19 +81,18 @@ class OpenAlexConnector(Connector):
         if filters:
             filter_parts.append(filters)
 
-        params |= {
-            "filter": ",".join(filter_parts),
-            "select": SELECT,
-            "per-page": 200,
-            "cursor": "*",
-        }
+        params |= {"filter": ",".join(filter_parts), "select": SELECT, "per-page": PER_PAGE}
         if self.api_key:
             params["api_key"] = self.api_key
+            params["cursor"] = "*"  # cursor paging (no result limit) needs a key
+        else:
+            params["page"] = 1  # numbered pages work without a key, up to 10,000 results
 
         yielded = 0
-        while params["cursor"]:
+        while True:
             data = self.get_json(API_URL, params)
-            for work in data.get("results", []):
+            results = data.get("results") or []
+            for work in results:
                 doc = self.to_document(work, query)
                 if doc is None:
                     continue
@@ -98,9 +100,22 @@ class OpenAlexConnector(Connector):
                 yielded += 1
                 if max_results and yielded >= max_results:
                     return
-            params["cursor"] = data.get("meta", {}).get("next_cursor")
-            if not data.get("results"):
-                break
+            if not results:
+                return
+            if self.api_key:
+                params["cursor"] = (data.get("meta") or {}).get("next_cursor")
+                if not params["cursor"]:
+                    return
+            else:
+                if params["page"] * PER_PAGE >= NO_KEY_LIMIT:
+                    total = (data.get("meta") or {}).get("count")
+                    log.warning(
+                        "%r: stopped at %d results (%s match). Without an API key OpenAlex only "
+                        "serves the first %d; set OPENALEX_API_KEY to get the rest.",
+                        query, NO_KEY_LIMIT, total, NO_KEY_LIMIT,
+                    )
+                    return
+                params["page"] += 1
 
     def to_document(self, work: dict[str, Any], query: str | None = None) -> Document | None:
         abstract = rebuild_abstract(work.get("abstract_inverted_index"))
