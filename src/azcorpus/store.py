@@ -80,6 +80,11 @@ class RunWriter:
         self.n_duplicates = 0
         self.started_at = dt.datetime.now(dt.timezone.utc)
 
+    @property
+    def n_accepted(self) -> int:
+        """Documents accepted so far, including the batch not yet flushed."""
+        return self.n_written + len(self._batch)
+
     def write(self, docs: Iterable[Document]) -> None:
         for doc in docs:
             if doc.doc_id in self._seen:
