@@ -10,10 +10,12 @@ A text-derived land use / land cover class scheme for the Southwest. See
 src/azcorpus/          Part A corpus pipeline (installable package, no analysis code)
   schema.py            Document: the one record type every connector produces
   connectors/          one module per source; fetch only, no shared processing
-  stages/              shared stages: extract -> dedup -> passages (not implemented yet)
+  stages/              shared stages: clean -> extract -> dedup -> passages
+  lexicon.py           seed-term matching for the passage filter
+  build.py             `azcorpus build`: raw data -> versioned corpus
   store.py             Parquet output + per-run manifests
   cli.py               `azcorpus` command
-sources/               query configs and curated source lists (YAML)
+sources/               query configs and the seed lexicon (YAML)
 tests/                 offline tests with recorded fixtures
 data/                  not in git; set AZCORPUS_DATA to store elsewhere
 docs/                  notes and source survey
@@ -52,7 +54,7 @@ Notes:
 - **NEPATEC** scans ~20 GB of JSONL, so run it on the HPC. The download cache goes to
   `$AZCORPUS_DATA/cache/huggingface` unless `HF_HOME` is set. One-time setup:
   accept the terms at https://huggingface.co/datasets/PNNL/NEPATEC2.0, then
-  `huggingface-cli login`.
+  `hf auth login`.
 - **LegiScan** spends 1 query per session plus 1 per bill whose full text is fetched
   (free tier: 30,000/month). The run log reports queries used.
 
@@ -73,6 +75,38 @@ pytest
 `-p key=value` sets a source-specific option; comma-separated values become lists
 (`-p processes=EA,EIS`). Each fetch writes `data/raw/<source>/<run_id>.parquet` plus a
 `.manifest.json` recording the parameters, counts and whether the run completed.
+
+## Building the corpus
+
+```bash
+azcorpus build v0.1                          # all fetched sources
+azcorpus build v0.2 --sources openalex,nepatec --overwrite
+```
+
+Writes `data/corpus/<version>/`:
+
+| File | Contents |
+|---|---|
+| `documents.parquet` | one canonical copy per duplicate cluster, with cleaned text and `cluster_size` |
+| `duplicates.parquet` | every other copy, pointing to its canonical `doc_id` (keeps repetition countable) |
+| `passages.parquet` | land-relevant passages (~200 words) with matched seed terms and page numbers |
+| `passages_rejected_sample.parquet` | 2% sample of rejected passages with reasons, for checking the filter |
+| `manifest.json` | counts per source and stage, parameters, lexicon hash, git commit |
+
+Stages: strip source boilerplate, extract text from PDFs (needs the optional
+`extract` extra), remove exact and near duplicates across all sources (MinHash,
+Jaccard ≥ 0.85), split into passages, keep passages that are long enough, read as
+text (OCR quality score), and match the seed lexicon. Speed is roughly 12 minutes
+per million passages.
+
+**Seed lexicon** (`sources/seed_lexicon.yaml`): class names from NLCD, Anderson,
+Chesapeake, MAG and CAP LTER, Southwest-specific terms, and broad land vocabulary.
+It only decides which passages are about land; it does not limit the classes the
+project can produce. A passage passes with one scheme/Southwest term or two general
+land words, so land concepts nobody listed still get in, and the rejected sample
+shows what is dropped. The Chesapeake, MAG and CAP LTER lists were drafted from
+memory and must be checked against official documentation. Tune the filter there
+(`min_generic`, `min_words`, `min_quality`) and add terms freely.
 
 ## Adding a connector
 

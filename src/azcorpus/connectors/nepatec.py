@@ -2,7 +2,7 @@
 
 Dataset: https://huggingface.co/datasets/PNNL/NEPATEC2.0 (CC0). It is gated: log in
 to Hugging Face, accept the terms on the dataset page, then either run
-`huggingface-cli login` or set HF_TOKEN.
+`hf auth login` or set HF_TOKEN.
 
 The dataset is ~500 JSONL files (EIS alone is ~16 GB), one NEPA project per line.
 This connector streams one file at a time, keeps projects located in the target
@@ -65,6 +65,16 @@ def text_of(node: Any) -> str:
     return str(v).strip() if v not in (None, "") else ""
 
 
+_ID_YEAR = re.compile(r"-(19[7-9]\d|20[0-4]\d)-")
+
+
+def year_from_project_id(project_id: str) -> int | None:
+    """NEPATEC has no date field, but agency NEPA numbers usually embed the year,
+    e.g. 'DOI-BLM-AZ-C020-2023-0007-EA' -> 2023. None when no year is found."""
+    match = _ID_YEAR.search(project_id or "")
+    return int(match.group(1)) if match else None
+
+
 class StateFilter:
     def __init__(self, state: str) -> None:
         try:
@@ -108,7 +118,7 @@ class NepatecConnector(Connector):
         processes: subset of CE, EA, EIS.
         agencies:  folder names to keep, e.g. ['BLM', 'USDA'] (default: all).
         main_only: keep only files flagged as the main document (drops appendices).
-        local_dir: read an existing download (e.g. from `huggingface-cli download`)
+        local_dir: read an existing download (e.g. from `hf download`)
                    instead of fetching from Hugging Face.
         delete_after: delete each downloaded file once processed, to save disk.
         """
@@ -162,6 +172,7 @@ class NepatecConnector(Connector):
             "source_file": source_file,
         }
         counties = [r.split(":", 1)[1] for r in reasons if r.startswith("county:")]
+        year = year_from_project_id(project_id)
 
         for i, doc in enumerate(project_record.get("documents") or []):
             meta = doc.get("metadata") or {}
@@ -189,6 +200,7 @@ class NepatecConnector(Connector):
                 source_type=self.source_type,
                 title=title or None,
                 url=f"https://huggingface.co/datasets/{REPO_ID}",
+                year=year,
                 publisher=project_meta["lead_agency"] or None,
                 authors=[a for a in [text_of(dmeta.get("prepared_by"))] if a],
                 jurisdiction=[state.abbrev, *counties],
@@ -240,7 +252,7 @@ class NepatecConnector(Connector):
         except GatedRepoError:
             raise SystemExit(
                 f"No access to {REPO_ID}. Accept the terms at https://huggingface.co/datasets/{REPO_ID} "
-                "while logged in, then run `huggingface-cli login` (or set HF_TOKEN) and retry."
+                "while logged in, then run `hf auth login` (or set HF_TOKEN) and retry."
             ) from None
 
 

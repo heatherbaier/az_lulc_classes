@@ -1,0 +1,151 @@
+import json
+
+import pyarrow.parquet as pq
+
+from azcorpus.build import build
+from azcorpus.lexicon import Lexicon
+from azcorpus.schema import Document, SourceType
+from azcorpus.stages import dedup
+from azcorpus.stages.clean import quality, strip_boilerplate
+from azcorpus.stages.passages import passages_for, split
+from azcorpus.store import RunWriter
+
+LEX = Lexicon(
+    {
+        "filter": {"min_generic": 2, "min_words": 5, "min_quality": 0.75},
+        "schemes": {"nlcd": {"classes": {"Cultivated Crops": ["cropland"], "Barren Land": None}}},
+        "regional": {"water": ["fallow", "land use"]},
+        "generic": ["land", "acre", "parcel", "desert"],
+    }
+)
+
+# --- lexicon --------------------------------------------------------------------------
+
+
+def test_lexicon_tiers_and_forms():
+    m = LEX.match("Fallowed croplands near the desert; 40-acre parcels. Land-use maps.")
+    assert m.specific == {"fallow", "cropland", "land use"}
+    assert m.generic == {"desert", "acre", "parcel"}  # "land" is inside "land use" here
+    assert m.groups == {"nlcd", "water"}
+    assert LEX.match("barren land").specific == {"barren land"}  # class name used when no terms
+
+
+def test_lexicon_relevance_rule():
+    assert LEX.is_relevant(LEX.match("a fallow field"))
+    assert LEX.is_relevant(LEX.match("a desert parcel"))  # two generic terms
+    assert not LEX.is_relevant(LEX.match("the desert"))  # only one generic term
+    assert not LEX.is_relevant(LEX.match("basketball scores"))
+
+
+def test_default_lexicon_loads():
+    lx = Lexicon.load()
+    tiers = {t.tier for t in lx.terms}
+    assert tiers == {"scheme", "regional", "generic"}
+    assert lx.is_relevant(lx.match("The new data center sits on a 40-acre parcel."))
+
+
+# --- clean ----------------------------------------------------------------------------
+
+
+def test_strip_federal_register_boilerplate():
+    text = (
+        "[Federal Register Volume 60, Number 21 (Wednesday, February 1, 1995)]\n[Notices]\n"
+        "[Pages 6283-6289]\nFrom the Federal Register Online via the Government Publishing Office "
+        "[www.gpo.gov]\n[FR Doc No: 95-2345]\n\nBureau of Reclamation\n[[Page 6284]]\nBody text."
+    )
+    assert strip_boilerplate(text, "federal_register") == "Bureau of Reclamation\nBody text."
+    assert strip_boilerplate(text, "openalex") == text
+
+
+def test_quality_separates_scrambled_ocr():
+    assert quality("The project would convert 60 acres of desert scrub in La Paz County.") > 0.9
+    assert quality("T MATER B RIAL BIOL FIS L SO OGI SHER URC CAL R EH CE E") < 0.75
+    assert quality("1,234 5,678 9.10") == 0.0
+
+
+# --- passages -------------------------------------------------------------------------
+
+
+def test_split_keeps_pages_and_merges_short_paragraphs():
+    text = "Para one.\n\nPara two.\fPage two text."
+    chunks = split(text)
+    assert [(c.page, c.text) for c in chunks] == [(1, "Para one. Para two."), (2, "Page two text.")]
+
+
+def test_split_windows_text_without_punctuation():
+    text = " ".join(["word"] * 650)  # OCR with no sentence ends
+    sizes = [c.n_words for c in split(text)]
+    assert sum(sizes) == 650 and max(sizes) <= 300
+
+
+def test_passages_for_records_reasons():
+    doc = {
+        "doc_id": "x:1", "source": "x", "source_type": "news", "releasable": True,
+        "text": "Farmers left two thousand acres of cropland fallow this year.\n\n"
+                "The team won the game on Friday night at home again.",
+    }
+    rows = list(passages_for(doc, LEX, reject_sample_rate=1.0))
+    assert len(rows) == 1  # short paragraphs merge into one passage
+    kept, reasons, row = rows[0]
+    assert kept and row["specific_terms"] == ["cropland", "fallow"]
+
+    off_topic = dict(doc, text="The team won the game on Friday night at home again.")
+    ((kept, reasons, row),) = passages_for(off_topic, LEX, reject_sample_rate=1.0)
+    assert not kept and reasons == ["no_land_terms"] and row is not None
+    ((_, _, row),) = passages_for(off_topic, LEX, reject_sample_rate=0.0)
+    assert row is None  # rejected and not sampled
+
+
+# --- dedup ----------------------------------------------------------------------------
+
+STORY = " ".join(f"word{i}" for i in range(300))
+
+
+def test_dedup_exact_and_near_duplicates():
+    docs = [
+        {"doc_id": "a", "text": STORY, "releasable": False},
+        {"doc_id": "b", "text": STORY.upper(), "releasable": True},  # same after normalizing
+        {"doc_id": "c", "text": STORY + " plus a short tagline", "releasable": False},
+        {"doc_id": "d", "text": " ".join(f"other{i}" for i in range(300)), "releasable": True},
+    ]
+    (cluster,) = dedup.find_clusters(docs)
+    assert cluster.members == ["a", "b", "c"]
+    assert cluster.canonical == "b"  # releasable wins
+    assert cluster.method == "minhash"
+
+
+def test_canonical_prefers_full_text_over_abstract():
+    full = {"doc_id": "f", "text": "x " * 10, "releasable": True, "_extra": {}}
+    abstract = {"doc_id": "a", "text": "x " * 20, "releasable": True, "_extra": {"text_is_abstract": True}}
+    assert min([abstract, full], key=dedup.canonical_key)["doc_id"] == "f"
+
+
+# --- end to end -----------------------------------------------------------------------
+
+
+def _doc(source, n, text, **kw):
+    return Document(
+        doc_id=f"{source}:{n}", source=source, native_id=str(n), source_type=SourceType.NEWS,
+        text=text, releasable=True, **kw,
+    )
+
+
+def test_build_end_to_end(tmp_data_dir):
+    land = " ".join(f"Developers bought {n} acres of fallow cropland near Buckeye for homes." for n in range(8))
+    with RunWriter("news_a", "r1", params={}) as w:
+        w.write([_doc("news_a", 1, land), _doc("news_a", 2, "The team won again on Friday night at home.")])
+    with RunWriter("news_b", "r1", params={}) as w:
+        w.write([_doc("news_b", 1, land + " Reprinted with permission.")])
+
+    m = build("vtest")
+    out = tmp_data_dir / "corpus" / "vtest"
+    docs = pq.read_table(out / "documents.parquet").to_pylist()
+    dups = pq.read_table(out / "duplicates.parquet").to_pylist()
+    passages = pq.read_table(out / "passages.parquet").to_pylist()
+
+    assert len(docs) == 2 and len(dups) == 1
+    assert {d["cluster_size"] for d in docs} == {2, 1}
+    assert len(passages) == 1 and "fallow" in passages[0]["specific_terms"]
+    assert m["totals"]["passages_kept"] == 1
+    assert m["params"]["lexicon_digest"]
+    assert json.loads((out / "manifest.json").read_text())["version"] == "vtest"

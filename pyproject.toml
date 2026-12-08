@@ -9,14 +9,14 @@ dependencies = [
     "pyarrow>=14",
     "requests>=2.31",
     "pyyaml>=6",
-    "huggingface_hub>=0.24",
+    "huggingface_hub>=1.0",
+    "datasketch>=1.6",
 ]
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
-# Installed later, when the shared stages are implemented.
+# Optional: PDF text extraction for sources that give PDFs (heavy; installs torch).
 extract = ["docling", "ocrmypdf"]
-dedup = ["datasketch"]
 
 [project.scripts]
 azcorpus = "azcorpus.cli:main"
