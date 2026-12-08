@@ -1,0 +1,318 @@
+# Seed lexicon: anchors for Part A's passage filter and Part B's term extraction.
+#
+# What this list is NOT: a limit on the classes the project can produce. It is used
+# only to decide which passages talk about land at all (a recall filter), and as
+# labelled starting points for Part B. New concepts reach the corpus through the
+# `generic` tier (any passage using several general land words passes, whatever
+# it is about), and Part B's extraction (noun chunks, KeyBERT, GLiNER, BERTopic)
+# runs on passage text, not on this list. A random sample of rejected passages is
+# kept with every build so the filter's misses can be checked.
+#
+# Tiers:
+#   schemes:  class names from existing classification schemes, with match terms.
+#   regional: Southwest land concepts not well covered by those schemes.
+#   generic:  general land vocabulary. A passage passes with 1 scheme/regional term
+#             or `min_generic` distinct generic terms (see `filter` below).
+#
+# Matching: case-insensitive, whole words; spaces also match hyphens; a trailing
+# "s"/"es"/"ed"/"ing" is optional on the last word. Write terms in lower case.
+#
+# Provenance: NLCD and Anderson lists are complete for their levels. The
+# Chesapeake, MAG and CAP LTER lists were drafted from memory and are PARTIAL and
+# APPROXIMATE: check them against the official documentation (and the MAG EXLU
+# layer's code table) before citing them in the paper.
+
+version: 0.1
+
+filter:
+  min_generic: 2         # distinct generic terms needed when no specific term matches
+  min_words: 25          # shorter passages are dropped (headers, captions)
+  min_quality: 0.75      # share of word-like tokens (stages/clean.py); ~0.95 clean, ~0.6 scrambled OCR
+
+schemes:
+  nlcd:
+    source: "NLCD 2019 legend (MRLC), all CONUS classes"
+    classes:
+      Open Water: [open water]
+      Perennial Ice/Snow: [perennial ice, perennial snow, snowfield, glacier]
+      Developed, Open Space: [developed open space]
+      Developed, Low Intensity: [low intensity development, low-density development]
+      Developed, Medium Intensity: [medium intensity development]
+      Developed, High Intensity: [high intensity development, high-density development]
+      Barren Land: [barren land, bare rock, bare ground, bare soil]
+      Deciduous Forest: [deciduous forest]
+      Evergreen Forest: [evergreen forest, conifer forest, coniferous forest]
+      Mixed Forest: [mixed forest]
+      Shrub/Scrub: [shrubland, scrubland, shrub scrub, desert scrub]
+      Grassland/Herbaceous: [grassland, herbaceous cover]
+      Pasture/Hay: [pasture, hayfield, hay field]
+      Cultivated Crops: [cultivated crops, cropland, row crops]
+      Woody Wetlands: [woody wetland, forested wetland]
+      Emergent Herbaceous Wetlands: [emergent wetland, marsh, cienega]
+
+  anderson:
+    source: "Anderson et al. 1976, USGS Professional Paper 964, Levels I-II"
+    classes:
+      Urban or Built-up Land: [urban land, built-up land, built up area]
+      Residential: [residential]
+      Commercial and Services: [commercial]
+      Industrial: [industrial]
+      Transportation, Communications and Utilities: [transportation corridor, utility corridor, right-of-way]
+      Industrial and Commercial Complexes: [industrial park, business park]
+      Mixed Urban or Built-up: [mixed use, mixed-use]
+      Other Urban or Built-up: [urban open land]
+      Cropland and Pasture: [cropland, pastureland]
+      Orchards, Groves, Vineyards, Nurseries: [orchard, grove, vineyard, nursery]
+      Confined Feeding Operations: [feedlot, confined feeding, dairy]
+      Other Agricultural Land: [agricultural land]
+      Herbaceous Rangeland: [herbaceous rangeland]
+      Shrub and Brush Rangeland: [brushland, shrub rangeland]
+      Mixed Rangeland: [mixed rangeland]
+      Forest Land: [forest land, woodland]
+      Streams and Canals: [stream, canal]
+      Lakes: [lake]
+      Reservoirs: [reservoir]
+      Forested Wetland: [forested wetland]
+      Nonforested Wetland: [nonforested wetland]
+      Dry Salt Flats: [salt flat, dry lake, playa]
+      Sandy Areas other than Beaches: [sand dune, sandy area]
+      Bare Exposed Rock: [exposed rock, rock outcrop]
+      Strip Mines, Quarries and Gravel Pits: [strip mine, quarry, gravel pit]
+      Transitional Areas: [transitional area, cleared land, graded land]
+      Mixed Barren Land: [mixed barren]
+
+  chesapeake:
+    source: "Chesapeake Bay Program 1-m LULC (54 classes). PARTIAL, from memory: verify."
+    classes:
+      Impervious Structures: [building footprint, rooftop]
+      Impervious Roads: [paved road, roadway]
+      Other Impervious Surfaces: [impervious surface, parking lot, pavement]
+      Tree Canopy over Impervious: [tree canopy over impervious, street tree]
+      Turf Grass: [turf grass, turfgrass, lawn]
+      Tree Canopy over Turf Grass: [tree canopy over turf]
+      Fractional Turf: [fractional turf]
+      Forest: [forest]
+      Other Tree Canopy: [tree canopy, urban canopy]
+      Harvested Forest: [harvested forest, timber harvest, clearcut]
+      Natural Succession: [natural succession, old field]
+      Cropland: [cropland]
+      Pasture/Hay: [pasture]
+      Orchard/Vineyard: [orchard, vineyard]
+      Solar Field: [solar field, solar farm, solar array, solar facility]
+      Extractive: [extractive, mine site]
+      Wetlands: [wetland]
+      Water: [open water]
+      Bare/Barren: [barren]
+
+  mag_exlu:
+    source: "MAG Existing Land Use (EXLU) categories. APPROXIMATE, from memory: verify against the EXLU code table."
+    classes:
+      Rural / Estate Residential: [rural residential, estate residential, large lot residential]
+      Single Family Residential: [single family, single-family residential, small lot residential]
+      Multi-Family Residential: [multifamily, multi-family, apartment]
+      Mobile / Manufactured Homes: [mobile home, manufactured home, rv park]
+      Neighborhood / Community / Regional Commercial: [neighborhood commercial, community commercial, regional commercial, shopping center, retail center]
+      Office: [office park, office building]
+      Industrial: [light industrial, heavy industrial, warehouse, distribution center, business park]
+      Public / Institutional: [public facility, institutional, school campus, hospital, cemetery]
+      Active Open Space: [active open space, park, sports field]
+      Passive Open Space: [passive open space, preserve, mountain preserve]
+      Golf Course: [golf course]
+      Agriculture: [agriculture, agricultural]
+      Vacant: [vacant land, vacant lot, undeveloped land]
+      Water: [water body]
+      Transportation: [freeway, highway, rail yard]
+      Airport: [airport, airfield]
+      Military: [military base, air force base]
+      Landfill: [landfill]
+
+  cap_lter:
+    source: "CAP LTER high-resolution land cover classes. APPROXIMATE, from memory: verify."
+    classes:
+      Buildings: [building]
+      Asphalt / Roads: [asphalt]
+      Other Impervious: [concrete, impervious]
+      Soil / Bare Desert: [bare desert, desert soil, desert pavement]
+      Trees and Shrubs: [trees and shrubs, tree cover]
+      Grass: [grass]
+      Water / Pools: [swimming pool]
+      Active Cropland: [active cropland, irrigated cropland]
+      Fallow: [fallow]
+
+# Southwest concepts that existing schemes miss or merge. Add freely: these only
+# widen the filter.
+regional:
+  water_agriculture:
+    - fallow
+    - fallowing
+    - retired farmland
+    - agricultural retirement
+    - ag-to-urban
+    - irrigation district
+    - irrigated agriculture
+    - flood irrigation
+    - drip irrigation
+    - center pivot
+    - tailwater
+    - lateral canal
+    - groundwater pumping
+    - recharge basin
+    - recharge facility
+    - active management area
+    - irrigation non-expansion area
+    - stock tank
+    - alfalfa
+    - cotton
+    - citrus
+    - pecan
+    - date palm
+  desert_cover:
+    - desert landscaping
+    - xeriscape
+    - xeriscaping
+    - decomposed granite
+    - gravel yard
+    - wash
+    - arroyo
+    - dry wash
+    - riparian
+    - mesquite bosque
+    - bosque
+    - saguaro
+    - creosote
+    - palo verde
+    - sonoran desert
+    - chihuahuan desert
+    - mojave desert
+    - desert grassland
+    - pinyon-juniper
+    - chaparral
+    - caliche
+    - buffelgrass
+    - tamarisk
+    - saltcedar
+    - burn scar
+  urban_form:
+    - master-planned community
+    - master planned community
+    - planned area development
+    - subdivision
+    - build-to-rent
+    - infill
+    - leapfrog development
+    - exurban
+    - annexation
+    - urban fringe
+    - dirt lot
+    - unpaved road
+    - urban heat island
+    - heat island
+    - cool roof
+    - shade structure
+    - data center
+    - artificial turf
+    - synthetic turf
+    - retention basin
+    - detention basin
+  energy_extraction:
+    - solar farm
+    - solar plant
+    - utility-scale solar
+    - transmission line
+    - substation
+    - open pit
+    - open-pit mine
+    - tailings
+    - tailings impoundment
+    - overburden
+    - heap leach
+    - smelter
+    - sand and gravel
+    - borrow pit
+  ownership_management:
+    - state trust land
+    - state land
+    - tribal land
+    - reservation
+    - indian community
+    - blm land
+    - public land
+    - national forest
+    - wilderness area
+    - grazing allotment
+    - allotment
+    - rangeland
+    - wildland-urban interface
+    - conservation easement
+
+# General land vocabulary. Deliberately broad: this is how passages about land
+# concepts nobody has listed yet get into the corpus.
+generic:
+  - land
+  - land use
+  - land cover
+  - acre
+  - acreage
+  - hectare
+  - parcel
+  - lot
+  - site
+  - zoning
+  - zoned
+  - rezoning
+  - development
+  - developed
+  - undeveloped
+  - vacant
+  - built
+  - construction
+  - open space
+  - habitat
+  - vegetation
+  - vegetated
+  - conversion
+  - converted
+  - expansion
+  - footprint
+  - surface
+  - landscape
+  - terrain
+  - neighborhood
+  - corridor
+  - district
+  - urban
+  - rural
+  - suburban
+  - desert
+  - farm
+  - farmland
+  - ranch
+  - field
+  - crop
+  - irrigation
+  - irrigated
+  - groundwater
+  - water use
+  - grazing
+  - mining
+  - mine
+  - housing
+  - residential
+  - commercial
+  - industrial
+  - agricultural
+  - forest
+  - wildlife
+  - soil
+  - flood
+  - drainage
+  - erosion
+  - property
+  - real estate
+  - homes
+  - growth
+  - sprawl
+  - annex
+  - planning area
+  - general plan
+  - map

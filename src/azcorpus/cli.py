@@ -1,9 +1,10 @@
-"""Command line: `azcorpus list`, `azcorpus fetch`, `azcorpus status`.
+"""Command line: `azcorpus list`, `fetch`, `status`, `build`.
 
 Examples:
     azcorpus fetch openalex --query "groundwater fallowing Arizona" --max 50
     azcorpus fetch chronam --query irrigation --param start_year=1900 --param end_year=1920
     azcorpus fetch openalex --config sources/queries.yaml
+    azcorpus build v0.1
 """
 
 from __future__ import annotations
@@ -101,6 +102,43 @@ def cmd_status(_: argparse.Namespace) -> None:
         print(f"{m['source']:12s} {m['run_id']:50s} {m['status']:9s} {m['n_documents']:>7d} docs")
 
 
+def cmd_build(args: argparse.Namespace) -> None:
+    from azcorpus.build import build
+
+    sources = [s.strip() for s in args.sources.split(",")] if args.sources else None
+    m = build(
+        args.version,
+        sources=sources,
+        overwrite=args.overwrite,
+        lexicon_path=args.lexicon,
+        dedup_threshold=args.dedup_threshold,
+        reject_sample_rate=args.reject_sample,
+    )
+    print_build_summary(m)
+    print(f"\nWrote {data_dir() / 'corpus' / args.version}")
+
+
+def print_build_summary(m: dict) -> None:
+    cols = [
+        ("documents_raw_unique", "docs"),
+        ("duplicates", "dups"),
+        ("documents_canonical", "kept docs"),
+        ("passages_total", "passages"),
+        ("passages_kept", "kept"),
+        ("passages_rejected_no_land_terms", "no land"),
+        ("passages_rejected_low_quality", "bad OCR"),
+        ("passages_rejected_short", "short"),
+    ]
+    print(f"{'source':18s}" + "".join(f"{label:>11s}" for _, label in cols))
+    for src, c in [*m["counts"].items(), ("TOTAL", m["totals"])]:
+        print(f"{src:18s}" + "".join(f"{c.get(key, 0):>11,d}" for key, _ in cols))
+    needs = m["totals"].get("needs_extraction", 0)
+    if needs:
+        print(f"\n{needs} documents have only a PDF and were skipped: install the extract extra (docling).")
+    top = ", ".join(f"{t} ({n})" for t, n in m["top_specific_terms"][:15])
+    print(f"\nMost frequent seed terms in kept passages: {top}")
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="azcorpus", description=__doc__.splitlines()[0])
     parser.add_argument("-v", "--verbose", action="store_true")
@@ -116,6 +154,15 @@ def main(argv: list[str] | None = None) -> None:
 
     sub.add_parser("list", help="List available connectors").set_defaults(func=cmd_list)
     sub.add_parser("status", help="Summarize fetch runs").set_defaults(func=cmd_status)
+
+    p_build = sub.add_parser("build", help="Clean, dedup and split raw data into a versioned corpus")
+    p_build.add_argument("version", help="e.g. v0.1; output goes to data/corpus/<version>/")
+    p_build.add_argument("--sources", help="Comma-separated connector names (default: all)")
+    p_build.add_argument("--overwrite", action="store_true", help="Replace an existing version")
+    p_build.add_argument("--lexicon", help="Seed lexicon YAML (default: sources/seed_lexicon.yaml)")
+    p_build.add_argument("--dedup-threshold", type=float, default=0.85, help="Jaccard similarity for near duplicates")
+    p_build.add_argument("--reject-sample", type=float, default=0.02, help="Share of rejected passages kept for audit")
+    p_build.set_defaults(func=cmd_build)
 
     args = parser.parse_args(argv)
     logging.basicConfig(

@@ -12,6 +12,7 @@ dependencies:
   - requests>=2.31
   - pyyaml>=6
   - huggingface_hub>=1.0
+  - datasketch>=1.6
   - pandas
   - pytest>=8
   - pip
