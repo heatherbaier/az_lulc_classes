@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -143,8 +144,14 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="azcorpus", description=__doc__.splitlines()[0])
     parser.add_argument("-v", "--verbose", action="store_true")
     sub = parser.add_subparsers(dest="command", required=True)
+    # Shared by every subcommand, so it can go after the subcommand name.
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument(
+        "--data-dir",
+        help="Where raw data and corpora live (default: $AZCORPUS_DATA, else ./data)",
+    )
 
-    p_fetch = sub.add_parser("fetch", help="Fetch documents from one source into data/raw/")
+    p_fetch = sub.add_parser("fetch", parents=[common], help="Fetch documents from one source into data/raw/")
     p_fetch.add_argument("source", help="Connector name (see `azcorpus list`)")
     p_fetch.add_argument("--query", "-q")
     p_fetch.add_argument("--config", "-c", help="YAML file with a section per source")
@@ -152,10 +159,10 @@ def main(argv: list[str] | None = None) -> None:
     p_fetch.add_argument("--param", "-p", action="append", default=[], help="key=value filter")
     p_fetch.set_defaults(func=cmd_fetch)
 
-    sub.add_parser("list", help="List available connectors").set_defaults(func=cmd_list)
-    sub.add_parser("status", help="Summarize fetch runs").set_defaults(func=cmd_status)
+    sub.add_parser("list", parents=[common], help="List available connectors").set_defaults(func=cmd_list)
+    sub.add_parser("status", parents=[common], help="Summarize fetch runs").set_defaults(func=cmd_status)
 
-    p_build = sub.add_parser("build", help="Clean, dedup and split raw data into a versioned corpus")
+    p_build = sub.add_parser("build", parents=[common], help="Clean, dedup and split raw data into a versioned corpus")
     p_build.add_argument("version", help="e.g. v0.1; output goes to data/corpus/<version>/")
     p_build.add_argument("--sources", help="Comma-separated connector names (default: all)")
     p_build.add_argument("--overwrite", action="store_true", help="Replace an existing version")
@@ -165,6 +172,8 @@ def main(argv: list[str] | None = None) -> None:
     p_build.set_defaults(func=cmd_build)
 
     args = parser.parse_args(argv)
+    if getattr(args, "data_dir", None):
+        os.environ["AZCORPUS_DATA"] = str(Path(args.data_dir).expanduser().resolve())
     logging.basicConfig(
         level=logging.DEBUG if args.verbose else logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
