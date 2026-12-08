@@ -80,7 +80,10 @@ def cmd_fetch(args: argparse.Namespace) -> None:
             job = dict(job)
             query = job.pop("query")
             logging.info("%s: %r %s", args.source, query, job or "")
+            before, dups_before = writer.n_accepted, writer.n_duplicates
             writer.write(connector.fetch(query, **job))
+            new = writer.n_accepted - before
+            logging.info("  -> %d new documents, %d already found by earlier queries", new, writer.n_duplicates - dups_before)
     print(f"Wrote {writer.n_written} documents ({writer.n_duplicates} duplicates skipped)")
     print(f"  {writer.path}")
 
