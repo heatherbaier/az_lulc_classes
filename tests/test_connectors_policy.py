@@ -10,7 +10,7 @@ from conftest import FakeSession, Redirect
 
 from azcorpus.connectors.federal_register import FederalRegisterConnector
 from azcorpus.connectors.legiscan import LegiScanConnector, LegiScanError
-from azcorpus.connectors.nepatec import NepatecConnector, StateFilter
+from azcorpus.connectors.nepatec import NepatecConnector, StateFilter, year_from_project_id
 from azcorpus.text import html_to_text
 
 # --- Federal Register (fixture is a trimmed live response, Dec 2026) -------------------
@@ -63,6 +63,17 @@ def test_federal_register_splits_by_year_at_result_cap(load_fixture):
     assert years == ["2024-01-01", "2025-01-01"]
 
 
+def test_federal_register_skips_routine_notices(load_fixture):
+    page = load_fixture("federal_register_page.json")
+    routine = dict(page["results"][0], document_number="X", title="Quarterly Status Report of Water Service")
+    page["results"] = [routine, *page["results"]]
+    conn = _fr({"count": 2}, page)
+    docs = list(conn.fetch("x", from_year=2025, to_year=2025, fetch_text=False))
+    assert [d.native_id for d in docs] == ["2025-17769"]
+    conn = _fr({"count": 2}, page)
+    assert len(list(conn.fetch("x", from_year=2025, to_year=2025, fetch_text=False, exclude_titles=""))) == 2
+
+
 def test_html_to_text():
     assert html_to_text("<p>One &amp; two</p><script>x()</script><p>Three</p>") == "One & two\n\nThree"
 
@@ -79,6 +90,11 @@ def test_state_filter():
     assert az.match("X", "Yuma County, Colorado") == []  # Yuma deliberately not a county cue
 
 
+def test_nepatec_year_from_id():
+    assert year_from_project_id("DOI-BLM-AZ-C020-2023-0007-EA") == 2023
+    assert year_from_project_id("P1") is None
+
+
 def test_nepatec_filters_to_arizona(fixtures_dir):
     conn = NepatecConnector()
     docs = list(conn.fetch("arizona", local_dir=str(fixtures_dir / "nepatec")))
@@ -91,6 +107,8 @@ def test_nepatec_filters_to_arizona(fixtures_dir):
     assert f1.extra["project_title"] == "Sonoran Solar Project"
     assert f1.extra["main_document"] is True and f1.extra["n_pages"] == 2
     assert f1.license == "CC0-1.0" and f1.releasable
+    f3 = next(d for d in docs if d.native_id == "F3")
+    assert f3.year == 2020 and f1.year is None
 
 
 def test_nepatec_options(fixtures_dir):

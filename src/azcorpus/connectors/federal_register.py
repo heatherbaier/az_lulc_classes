@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+import re
 from collections.abc import Iterator
 from typing import Any
 
@@ -30,6 +31,16 @@ FIELDS = [
     "document_number", "title", "abstract", "agencies", "publication_date", "type",
     "html_url", "raw_text_url", "topics", "docket_ids", "regulation_id_numbers",
 ]
+# Routine notices with no land-use content, dropped by title before fetching text.
+# Override with `exclude_titles` (a regex; empty string keeps everything).
+DEFAULT_EXCLUDE_TITLES = (
+    r"quarterly status (report|tabulation)"
+    r"|agency information collection"
+    r"|information collection activit"
+    r"|sunshine act"
+    r"|privacy act of 1974"
+    r"|senior executive service"
+)
 RESULT_CAP = 10_000
 PER_PAGE = 1000
 FIRST_YEAR = 1994
@@ -55,6 +66,7 @@ class FederalRegisterConnector(Connector):
         from_year: int | None = None,
         to_year: int | None = None,
         fetch_text: bool = True,
+        exclude_titles: str | None = DEFAULT_EXCLUDE_TITLES,
         **_: Any,
     ) -> Iterator[Document]:
         """`query` uses Federal Register search syntax: quotes for phrases, `|` for OR.
@@ -74,13 +86,19 @@ class FederalRegisterConnector(Connector):
         else:
             windows = [(first, last)]
 
-        yielded = 0
-        for start, end in windows:
-            for item in self._search(self._dated(base, start, end)):
-                yield self.to_document(item, query, fetch_text=fetch_text)
-                yielded += 1
-                if max_results and yielded >= max_results:
-                    return
+        exclude = re.compile(exclude_titles, re.I) if exclude_titles else None
+        results = (item for start, end in windows for item in self._search(self._dated(base, start, end)))
+        yielded = skipped = 0
+        for item in results:
+            if exclude and exclude.search(item.get("title") or ""):
+                skipped += 1
+                continue
+            yield self.to_document(item, query, fetch_text=fetch_text)
+            yielded += 1
+            if max_results and yielded >= max_results:
+                break
+        if skipped:
+            log.info("Skipped %d routine notices by title (exclude_titles)", skipped)
 
     @staticmethod
     def _params(query: str, agencies: list[str], doc_types: list[str]) -> dict[str, Any]:

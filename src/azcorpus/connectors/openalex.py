@@ -52,10 +52,25 @@ class OpenAlexConnector(Connector):
         from_year: int | None = None,
         to_year: int | None = None,
         filters: str | None = None,
+        search_in: str = "title_and_abstract",
         **_: Any,
     ) -> Iterator[Document]:
-        """Full-text search over title/abstract. `filters` is a raw OpenAlex filter string."""
+        """Search works; `filters` is a raw OpenAlex filter string.
+
+        search_in: 'title_and_abstract' (default) matches the query against titles
+            and abstracts only. 'all' uses OpenAlex's general search, which also
+            matches papers' full text and pulls in many off-topic works (tested
+            Dec 2026: 8,616 hits vs 45 for the same fallowing query).
+        """
         filter_parts = ["has_abstract:true"]
+        params: dict[str, Any] = {}
+        if search_in == "all":
+            params["search"] = query
+        elif search_in == "title_and_abstract":
+            # Commas separate filters in OpenAlex, so they can't appear in the value.
+            filter_parts.append(f"title_and_abstract.search:{query.replace(',', ' ')}")
+        else:
+            raise ValueError("search_in must be 'title_and_abstract' or 'all'")
         if from_year:
             filter_parts.append(f"from_publication_date:{from_year}-01-01")
         if to_year:
@@ -63,8 +78,7 @@ class OpenAlexConnector(Connector):
         if filters:
             filter_parts.append(filters)
 
-        params: dict[str, Any] = {
-            "search": query,
+        params |= {
             "filter": ",".join(filter_parts),
             "select": SELECT,
             "per-page": 200,

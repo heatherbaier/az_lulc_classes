@@ -65,6 +65,16 @@ def text_of(node: Any) -> str:
     return str(v).strip() if v not in (None, "") else ""
 
 
+_ID_YEAR = re.compile(r"-(19[7-9]\d|20[0-4]\d)-")
+
+
+def year_from_project_id(project_id: str) -> int | None:
+    """NEPATEC has no date field, but agency NEPA numbers usually embed the year,
+    e.g. 'DOI-BLM-AZ-C020-2023-0007-EA' -> 2023. None when no year is found."""
+    match = _ID_YEAR.search(project_id or "")
+    return int(match.group(1)) if match else None
+
+
 class StateFilter:
     def __init__(self, state: str) -> None:
         try:
@@ -162,6 +172,7 @@ class NepatecConnector(Connector):
             "source_file": source_file,
         }
         counties = [r.split(":", 1)[1] for r in reasons if r.startswith("county:")]
+        year = year_from_project_id(project_id)
 
         for i, doc in enumerate(project_record.get("documents") or []):
             meta = doc.get("metadata") or {}
@@ -189,6 +200,7 @@ class NepatecConnector(Connector):
                 source_type=self.source_type,
                 title=title or None,
                 url=f"https://huggingface.co/datasets/{REPO_ID}",
+                year=year,
                 publisher=project_meta["lead_agency"] or None,
                 authors=[a for a in [text_of(dmeta.get("prepared_by"))] if a],
                 jurisdiction=[state.abbrev, *counties],

@@ -33,7 +33,8 @@ def test_openalex_fetch(load_fixture):
     assert doc.releasable is True and doc.license == "cc-by"
 
     _, params = session.calls[0]
-    assert params["search"] == "fallowing Arizona"
+    assert "title_and_abstract.search:fallowing Arizona" in params["filter"]
+    assert "search" not in params
     assert "from_publication_date:1990-01-01" in params["filter"]
     assert "api_key" not in params
 
