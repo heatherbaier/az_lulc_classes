@@ -18,7 +18,7 @@ def test_rebuild_abstract_orders_by_position():
 
 
 def test_openalex_fetch(load_fixture):
-    session = FakeSession(load_fixture("openalex_page.json"))
+    session = FakeSession(load_fixture("openalex_page.json"), {"results": []})
     conn = OpenAlexConnector(session=session, api_key=None)
     conn.min_interval = 0
     docs = list(conn.fetch("fallowing Arizona", from_year=1990))
@@ -39,10 +39,28 @@ def test_openalex_fetch(load_fixture):
     assert "api_key" not in params
 
 
+def test_openalex_paging_with_and_without_key(load_fixture):
+    first = load_fixture("openalex_page.json")
+    empty = {"meta": {"next_cursor": None}, "results": []}
+
+    no_key = OpenAlexConnector(session=FakeSession(first, empty), api_key=None)
+    no_key.min_interval = 0
+    list(no_key.fetch("x"))
+    pages = [p.get("page") for _, p in no_key.session.calls]
+    assert pages == [1, 2] and all("cursor" not in p for _, p in no_key.session.calls)
+
+    keyed_first = dict(first, meta={"next_cursor": "abc"})
+    keyed = OpenAlexConnector(session=FakeSession(keyed_first, empty), api_key="k")
+    keyed.min_interval = 0
+    list(keyed.fetch("x"))
+    assert [p.get("cursor") for _, p in keyed.session.calls] == ["*", "abc"]
+    assert all(p["api_key"] == "k" for _, p in keyed.session.calls)
+
+
 def test_openalex_respects_max_results(load_fixture):
     page = load_fixture("openalex_page.json")
-    page["meta"]["next_cursor"] = "abc"  # would page forever without the limit
-    conn = OpenAlexConnector(session=FakeSession(page), api_key=None)
+    page["meta"]["next_cursor"] = "abc"  # would page on without the limit
+    conn = OpenAlexConnector(session=FakeSession(page), api_key="k")
     conn.min_interval = 0
     assert len(list(conn.fetch("x", max_results=1))) == 1
 
