@@ -1,10 +1,11 @@
-"""Command line: `azcorpus list`, `fetch`, `status`, `build`.
+"""Command line: `azcorpus list`, `fetch`, `status`, `build`, `inspect`.
 
 Examples:
     azcorpus fetch openalex --query "groundwater fallowing Arizona" --max 50
     azcorpus fetch chronam --query irrigation --param start_year=1900 --param end_year=1920
     azcorpus fetch openalex --config sources/queries.yaml
     azcorpus build v0.1
+    azcorpus inspect v0.1 > inspect_v0.1.txt
 """
 
 from __future__ import annotations
@@ -143,6 +144,12 @@ def print_build_summary(m: dict) -> None:
     print(f"\nMost frequent seed terms in kept passages: {top}")
 
 
+def cmd_inspect(args: argparse.Namespace) -> None:
+    from azcorpus.diagnostics import inspect
+
+    inspect(args.version, samples=args.samples, top=args.top, seed=args.seed)
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="azcorpus", description=__doc__.splitlines()[0])
     parser.add_argument("-v", "--verbose", action="store_true")
@@ -173,6 +180,13 @@ def main(argv: list[str] | None = None) -> None:
     p_build.add_argument("--dedup-threshold", type=float, default=0.85, help="Jaccard similarity for near duplicates")
     p_build.add_argument("--reject-sample", type=float, default=0.02, help="Share of rejected passages kept for audit")
     p_build.set_defaults(func=cmd_build)
+
+    p_inspect = sub.add_parser("inspect", parents=[common], help="Report on a built corpus, with passage samples")
+    p_inspect.add_argument("version")
+    p_inspect.add_argument("--samples", type=int, default=5, help="Passages to print per category (0 for none)")
+    p_inspect.add_argument("--top", type=int, default=12, help="Rows in the top-N tables")
+    p_inspect.add_argument("--seed", type=int, default=0, help="Change to see different samples")
+    p_inspect.set_defaults(func=cmd_inspect)
 
     args = parser.parse_args(argv)
     if getattr(args, "data_dir", None):

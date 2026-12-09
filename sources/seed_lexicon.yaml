@@ -86,7 +86,7 @@ schemes:
     classes:
       Impervious Structures: [building footprint, rooftop]
       Impervious Roads: [paved road, roadway]
-      Other Impervious Surfaces: [impervious surface, parking lot, pavement]
+      Other Impervious Surfaces: [impervious surface, parking lot, parking, pavement]
       Tree Canopy over Impervious: [tree canopy over impervious, street tree]
       Turf Grass: [turf grass, turfgrass, lawn]
       Tree Canopy over Turf Grass: [tree canopy over turf]
@@ -316,3 +316,19 @@ generic:
   - planning area
   - general plan
   - map
+
+# Phrases that contain land words but are not about land. They are skipped, so
+# "Forest Service" no longer counts as "forest", nor "Bureau of Land Management"
+# as "land". Added after the v0.1 build, where these inflated the top terms.
+ignore:
+  - forest service
+  - national park service
+  - park service
+  - bureau of land management
+  - land management agency
+  - fish and wildlife service
+  - department of agriculture
+  - corporation commission
+  - state land department
+  - a lot
+  - lots of

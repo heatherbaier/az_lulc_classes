@@ -3,6 +3,7 @@ import json
 import pyarrow.parquet as pq
 
 from azcorpus.build import build
+from azcorpus.diagnostics import inspect
 from azcorpus.lexicon import Lexicon
 from azcorpus.schema import Document, SourceType
 from azcorpus.stages import dedup
@@ -40,8 +41,16 @@ def test_lexicon_relevance_rule():
 def test_default_lexicon_loads():
     lx = Lexicon.load()
     tiers = {t.tier for t in lx.terms}
-    assert tiers == {"scheme", "regional", "generic"}
+    assert tiers == {"scheme", "regional", "generic", "ignore"}
     assert lx.is_relevant(lx.match("The new data center sits on a 40-acre parcel."))
+
+
+def test_ignore_phrases_are_not_counted():
+    lx = Lexicon({"schemes": {"x": {"classes": {"Forest": ["forest"]}}}, "generic": ["land"],
+                  "ignore": ["forest service", "bureau of land management"]})
+    m = lx.match("The Forest Service and the Bureau of Land Management manage forest land.")
+    assert m.specific == {"forest"} and m.generic == {"land"}
+    assert not lx.match("The Forest Service met.").terms
 
 
 # --- clean ----------------------------------------------------------------------------
@@ -130,7 +139,7 @@ def _doc(source, n, text, **kw):
     )
 
 
-def test_build_end_to_end(tmp_data_dir):
+def test_build_end_to_end(tmp_data_dir, capsys):
     land = " ".join(f"Developers bought {n} acres of fallow cropland near Buckeye for homes." for n in range(8))
     with RunWriter("news_a", "r1", params={}) as w:
         w.write([_doc("news_a", 1, land), _doc("news_a", 2, "The team won again on Friday night at home.")])
@@ -149,3 +158,7 @@ def test_build_end_to_end(tmp_data_dir):
     assert m["totals"]["passages_kept"] == 1
     assert m["params"]["lexicon_digest"]
     assert json.loads((out / "manifest.json").read_text())["version"] == "vtest"
+
+    inspect("vtest", samples=1)
+    report = capsys.readouterr().out
+    assert "news_a" in report and "fallow" in report and "Concentration" in report

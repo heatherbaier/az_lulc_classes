@@ -23,7 +23,7 @@ DEFAULT_PATH = Path(__file__).resolve().parents[2] / "sources" / "seed_lexicon.y
 @dataclass(frozen=True)
 class Term:
     text: str
-    tier: str  # "scheme", "regional" or "generic"
+    tier: str  # "scheme", "regional", "generic", or "ignore" (consumed, never counted)
     group: str  # scheme name (nlcd, anderson...), regional category, or "generic"
     label: str  # class name for scheme terms, else the term itself
 
@@ -99,6 +99,12 @@ class Lexicon:
                 add(t, "regional", category, t)
         for t in config.get("generic") or []:
             add(t, "generic", "generic", t)
+        # Phrases that contain land words but aren't about land ("Forest Service").
+        # They override any tier, and as longer matches they win over their parts.
+        for t in config.get("ignore") or []:
+            key = t.strip().lower()
+            if key:
+                seen[key] = Term(key, "ignore", "ignore", t)
         return list(seen.values())
 
     @property
@@ -121,7 +127,8 @@ class Lexicon:
                     None,
                 )
                 if idx is not None:
-                    found[idx] = self.terms[idx]
+                    if self.terms[idx].tier != "ignore":
+                        found[idx] = self.terms[idx]
                     step = n
                     break
             i += step
