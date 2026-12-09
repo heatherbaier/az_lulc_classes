@@ -144,6 +144,12 @@ def inspect(version: str, samples: int = 5, top: int = 12, seed: int = 0) -> Non
             parts.append(f"{reason} {_pct(c.get(f'passages_rejected_{reason}', 0), tot).strip()}")
         print(f"{s:18s} " + ", ".join(parts))
 
+    _section("Repairs during cleaning (from manifest)")
+    for s, c in manifest["counts"].items():
+        print(f"{s:18s} years inferred {c.get('year_inferred', 0):,} docs, "
+              f"letter-spaced lines fixed {c.get('letter_spaced_lines_fixed', 0):,}, "
+              f"left unfixed {c.get('letter_spaced_lines_unfixable', 0):,}")
+
     if samples:
         _section("Samples: read these to judge the filter")
         go_ids = [p for p, ts in zip(pids, specific) if not ts]

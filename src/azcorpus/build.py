@@ -25,7 +25,7 @@ import pyarrow.parquet as pq
 from azcorpus import __version__
 from azcorpus.lexicon import Lexicon
 from azcorpus.stages import dedup, extract
-from azcorpus.stages.clean import infer_year, strip_boilerplate
+from azcorpus.stages.clean import fix_letter_spacing, infer_year, strip_boilerplate
 from azcorpus.stages.passages import passages_for
 from azcorpus.store import ARROW_SCHEMA, data_dir, read_raw
 
@@ -69,6 +69,11 @@ PASSAGE_SCHEMA = pa.schema(
         ("text", pa.large_string()),
     ]
 )
+
+
+# Earliest plausible year when inferring dates from text (NEPA dates from 1970, so
+# earlier "Month YYYY" strings in NEPATEC are citations).
+MIN_YEAR = {"nepatec": 1970}
 
 
 class _BatchWriter:
@@ -165,8 +170,11 @@ def build(
             else:
                 counts[d["source"]]["needs_extraction"] += 1
         d["text"] = strip_boilerplate(d.get("text") or "", d["source"])
+        d["text"], fixed, unfixable = fix_letter_spacing(d["text"])
+        counts[d["source"]]["letter_spaced_lines_fixed"] += fixed
+        counts[d["source"]]["letter_spaced_lines_unfixable"] += unfixable
         if not d.get("year"):  # NEPATEC has no date field; read it from page headers
-            year = infer_year(d["text"], max_year=started.year)
+            year = infer_year(d["text"], max_year=started.year, min_year=MIN_YEAR.get(d["source"], 1960))
             if year:
                 d["year"] = year
                 d["_extra"]["year_inferred"] = True
