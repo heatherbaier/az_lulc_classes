@@ -6,6 +6,7 @@ from azcorpus.connectors.federal_register import FederalRegisterConnector
 from azcorpus.connectors.legiscan import LegiScanConnector
 from azcorpus.connectors.nepatec import NepatecConnector
 from azcorpus.connectors.openalex import OpenAlexConnector
+from azcorpus.connectors.wordpress import AzLuminariaConnector, AzMirrorConnector, CronkiteNewsConnector
 
 REGISTRY: dict[str, type[Connector]] = {
     c.name: c
@@ -15,6 +16,9 @@ REGISTRY: dict[str, type[Connector]] = {
         FederalRegisterConnector,
         NepatecConnector,
         LegiScanConnector,
+        CronkiteNewsConnector,
+        AzLuminariaConnector,
+        AzMirrorConnector,
     )
 }
 

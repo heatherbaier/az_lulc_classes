@@ -45,3 +45,15 @@ def html_to_text(html: str) -> str:
     text = re.sub(r"[ \t\r\f\v]+", " ", text)
     text = re.sub(r" *\n *", "\n", text)
     return re.sub(r"\n{3,}", "\n\n", text).strip()
+
+
+_ES_WORDS = set("el la los las del que en por para con una un es se su al lo como más pero sus".split())
+_EN_WORDS = set("the and of to in is that for on with as was are by this from at be have".split())
+
+
+def language(text: str) -> str:
+    """'es' or 'en' by counting common function words (enough for AZ news)."""
+    words = re.findall(r"[a-záéíóúñ]+", text[:5000].lower())
+    es = sum(w in _ES_WORDS for w in words)
+    en = sum(w in _EN_WORDS for w in words)
+    return "es" if es > en else "en"

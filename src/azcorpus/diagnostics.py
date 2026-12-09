@@ -140,7 +140,7 @@ def inspect(version: str, samples: int = 5, top: int = 12, seed: int = 0) -> Non
     for s, c in manifest["counts"].items():
         tot = c.get("passages_total", 0)
         parts = [f"kept {_pct(c.get('passages_kept', 0), tot).strip()}"]
-        for reason in ("no_land_terms", "low_quality", "table", "short"):
+        for reason in ("no_land_terms", "low_quality", "table", "short", "not_english"):
             parts.append(f"{reason} {_pct(c.get(f'passages_rejected_{reason}', 0), tot).strip()}")
         print(f"{s:18s} " + ", ".join(parts))
 

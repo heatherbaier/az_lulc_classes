@@ -22,6 +22,21 @@ BOILERPLATE: dict[str, list[re.Pattern[str]]] = {
             r"^-{5,}$",
         )
     ],
+    "cronkite_news": [
+        re.compile(p, re.I)
+        for p in (
+            r"^Cronkite News offers an audio version of this story.*$",
+            r"^Republish this story.*$",
+        )
+    ],
+    "az_luminaria": [
+        re.compile(p, re.I)
+        for p in (
+            r"^Lee en español\.?$",
+            r"^Read in English\.?$",
+            r"^Republish this story.*$",
+        )
+    ],
 }
 
 # Common 1-2 letter English words, which count as real words in the quality score.

@@ -74,7 +74,7 @@ OTHER = [
 ]
 
 DOC_REGION_SHARE = 0.5
-LOCAL_SOURCES = {"chronam", "legiscan"}  # add Arizona news connectors here
+LOCAL_SOURCES = {"chronam", "legiscan", "cronkite_news", "az_luminaria", "az_mirror"}
 
 _KIND = {**{p: "other" for p in OTHER}, **{p: "southwest" for p in SOUTHWEST}, **{p: "arizona" for p in ARIZONA}}
 # Longest names first so "Colorado River Indian Tribes" wins over "Colorado River" and

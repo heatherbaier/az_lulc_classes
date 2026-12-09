@@ -45,8 +45,15 @@ API keys and logins go in environment variables or your own config, never in the
 | `openalex` | Research abstracts | none; free `OPENALEX_API_KEY` needed past 10,000 results per query | yes |
 | `chronam` | Historical newspaper pages (LoC) | none | yes |
 | `federal_register` | Federal rules and notices, 1994+ | none | yes (abstracts; see below) |
-| `nepatec` | Federal NEPA documents (PNNL NEPATEC 2.0) | Hugging Face login + accept dataset terms | no (gated) |
+| `nepatec` | Federal NEPA documents (PNNL NEPATEC 2.0) | Hugging Face login + accept dataset terms | yes (on Sol) |
 | `legiscan` | Arizona bills, 2010+ | `LEGISCAN_API_KEY` (free) | no (needs key) |
+| `cronkite_news` | Cronkite News (ASU / Arizona PBS), 2015+, ~16k articles | none | yes |
+| `az_luminaria` | Arizona Luminaria (Tucson), 2022+, ~2k articles | none | yes |
+| `az_mirror` | Arizona Mirror, 2018+ | none, but a bot check blocks cloud IPs; try from ASU | blocked from cloud |
+
+News text is not releasable (republishing terms cover news outlets, not datasets):
+a public release lists URLs and passage ids. Spanish passages (Luminaria's Spanish
+editions) are rejected as `not_english` until there is a Spanish lexicon.
 
 Notes:
 - **Federal Register** full text redirects to a bot check from cloud IPs; from ASU's

@@ -196,7 +196,7 @@ def test_tables_are_rejected():
     table = "IV-B 640 2.07 2.70 0.63 C IV-B 640 0.83 0.93 0.10 C IV-B 640 0.15 0.83 0.68 C " * 4
     prose = "A total of 615.2 acres of State Trust land would be required under Alternative 3."
     assert numeric_share(table) > 0.3 > numeric_share(prose)
-    lexicon = Lexicon({"scheme": {"x": {"Cropland": ["cropland"]}}, "filter": {"max_numeric": 0.3}})
+    lexicon = Lexicon({"schemes": {"x": {"classes": {"Cropland": ["cropland"]}}}, "filter": {"max_numeric": 0.3}})
     doc = {"doc_id": "d", "source": "s", "source_type": "planning", "text": table + " cropland"}
     (kept, reasons, _), = passages_for(doc, lexicon, reject_sample_rate=1.0)
-    assert not kept and "table" in reasons
+    assert not kept and "table" in reasons and "no_land_terms" not in reasons

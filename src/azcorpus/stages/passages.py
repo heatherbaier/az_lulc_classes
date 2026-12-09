@@ -25,6 +25,7 @@ from typing import Any
 from azcorpus.lexicon import Lexicon
 from azcorpus.stages import geo
 from azcorpus.stages.clean import numeric_share, quality
+from azcorpus.text import language
 
 TARGET = 200  # words
 MAX = 300
@@ -111,9 +112,11 @@ def passages_for(
         q = quality(chunk.text)
         match = lexicon.match(chunk.text)
         reasons = []
+        if language(chunk.text) != "en":  # the lexicon and quality score are English-only
+            reasons.append("not_english")
         if chunk.n_words < rules["min_words"]:
             reasons.append("short")
-        if q < rules["min_quality"]:
+        if q < rules["min_quality"] and "not_english" not in reasons:
             reasons.append("low_quality")
         if numeric_share(chunk.text) > rules["max_numeric"]:
             reasons.append("table")
