@@ -22,12 +22,13 @@
 # APPROXIMATE: check them against the official documentation (and the MAG EXLU
 # layer's code table) before citing them in the paper.
 
-version: 0.1
+version: 0.2
 
 filter:
   min_generic: 2         # distinct generic terms needed when no specific term matches
   min_words: 25          # shorter passages are dropped (headers, captions)
   min_quality: 0.75      # share of word-like tokens (stages/clean.py); ~0.95 clean, ~0.6 scrambled OCR
+  max_numeric: 0.3       # share of tokens with digits; data tables run 0.4+, prose under 0.15
 
 schemes:
   nlcd:
@@ -256,30 +257,23 @@ generic:
   - hectare
   - parcel
   - lot
-  - site
   - zoning
   - zoned
   - rezoning
   - development
-  - developed
   - undeveloped
   - vacant
-  - built
-  - construction
   - open space
   - habitat
   - vegetation
   - vegetated
   - conversion
   - converted
-  - expansion
   - footprint
-  - surface
   - landscape
   - terrain
   - neighborhood
   - corridor
-  - district
   - urban
   - rural
   - suburban
@@ -287,7 +281,6 @@ generic:
   - farm
   - farmland
   - ranch
-  - field
   - crop
   - irrigation
   - irrigated
@@ -310,12 +303,14 @@ generic:
   - property
   - real estate
   - homes
-  - growth
   - sprawl
   - annex
   - planning area
   - general plan
-  - map
+
+# Removed from `generic` after v0.2 (they pass procedural text: "field inventories",
+# "methods were developed", "site visit", "construction equipment"): site, developed,
+# built, construction, expansion, surface, district, field, growth, map.
 
 # Phrases that contain land words but are not about land. They are skipped, so
 # "Forest Service" no longer counts as "forest", nor "Bureau of Land Management"

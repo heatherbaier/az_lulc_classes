@@ -66,7 +66,7 @@ class Lexicon:
     def __init__(self, config: dict[str, Any], source: str | None = None) -> None:
         self.config = config
         self.source = source
-        self.filter = {"min_generic": 2, "min_words": 25, "min_quality": 0.75, **(config.get("filter") or {})}
+        self.filter = {"min_generic": 2, "min_words": 25, "min_quality": 0.75, "max_numeric": 1.0, **(config.get("filter") or {})}
         self.terms = self._collect(config)
         self._index: dict[tuple[str, ...], int] = {}
         for i, term in enumerate(self.terms):

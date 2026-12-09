@@ -23,7 +23,9 @@ from dataclasses import dataclass
 from typing import Any
 
 from azcorpus.lexicon import Lexicon
-from azcorpus.stages.clean import quality
+from azcorpus.stages import geo
+from azcorpus.stages.clean import numeric_share, quality
+from azcorpus.text import language
 
 TARGET = 200  # words
 MAX = 300
@@ -92,18 +94,32 @@ def passages_for(
 ) -> Iterator[tuple[bool, list[str], dict[str, Any] | None]]:
     """Yield (kept, reject_reasons, row) for every passage of a document.
 
-    `row` is None for rejected passages outside the audit sample.
+    `row` is None for rejected passages outside the audit sample. Place tags
+    (stages/geo.py) are recorded but do not reject passages: `in_region` is a
+    column for Part B to filter on. The document's place counts are added to
+    `doc["_places"]` as a side effect.
     """
     rules = lexicon.filter
-    for n, chunk in enumerate(split(doc.get("text") or ""), 1):
+    chunks = split(doc.get("text") or "")
+    chunk_places = [geo.places(c.text) for c in chunks]
+    doc_places = geo.Places()
+    for p in chunk_places:
+        doc_places += p
+    doc["_places"] = doc_places
+    share = doc_places.region_share
+    for n, (chunk, where) in enumerate(zip(chunks, chunk_places), 1):
         passage_id = f"{doc['doc_id']}#p{n}"
         q = quality(chunk.text)
         match = lexicon.match(chunk.text)
         reasons = []
+        if language(chunk.text) != "en":  # the lexicon and quality score are English-only
+            reasons.append("not_english")
         if chunk.n_words < rules["min_words"]:
             reasons.append("short")
-        if q < rules["min_quality"]:
+        if q < rules["min_quality"] and "not_english" not in reasons:
             reasons.append("low_quality")
+        if numeric_share(chunk.text) > rules["max_numeric"]:
+            reasons.append("table")
         if not lexicon.is_relevant(match):
             reasons.append("no_land_terms")
         kept = not reasons
@@ -126,5 +142,9 @@ def passages_for(
             "term_groups": sorted(match.groups),
             "releasable": bool(doc.get("releasable")),
             "reject_reasons": reasons,
+            "places": where.label,
+            "doc_region_share": None if share is None else round(share, 3),
+            "in_region": geo.in_region(where, share, local=doc["source"] in geo.LOCAL_SOURCES),
+            "year_inferred": bool(doc.get("_extra", {}).get("year_inferred")),
             "text": chunk.text,
         }

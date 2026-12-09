@@ -45,8 +45,15 @@ API keys and logins go in environment variables or your own config, never in the
 | `openalex` | Research abstracts | none; free `OPENALEX_API_KEY` needed past 10,000 results per query | yes |
 | `chronam` | Historical newspaper pages (LoC) | none | yes |
 | `federal_register` | Federal rules and notices, 1994+ | none | yes (abstracts; see below) |
-| `nepatec` | Federal NEPA documents (PNNL NEPATEC 2.0) | Hugging Face login + accept dataset terms | no (gated) |
+| `nepatec` | Federal NEPA documents (PNNL NEPATEC 2.0) | Hugging Face login + accept dataset terms | yes (on Sol) |
 | `legiscan` | Arizona bills, 2010+ | `LEGISCAN_API_KEY` (free) | no (needs key) |
+| `cronkite_news` | Cronkite News (ASU / Arizona PBS), 2015+, ~16k articles | none | yes |
+| `az_luminaria` | Arizona Luminaria (Tucson), 2022+, ~2k articles | none | yes |
+| `az_mirror` | Arizona Mirror, 2018+ | none, but a bot check blocks cloud IPs; try from ASU | blocked from cloud |
+
+News text is not releasable (republishing terms cover news outlets, not datasets):
+a public release lists URLs and passage ids. Spanish passages (Luminaria's Spanish
+editions) are rejected as `not_english` until there is a Spanish lexicon.
 
 Notes:
 - **Federal Register** full text redirects to a bot check from cloud IPs; from ASU's
@@ -89,14 +96,18 @@ Writes `data/corpus/<version>/`:
 |---|---|
 | `documents.parquet` | one canonical copy per duplicate cluster, with cleaned text and `cluster_size` |
 | `duplicates.parquet` | every other copy, pointing to its canonical `doc_id` (keeps repetition countable) |
-| `passages.parquet` | land-relevant passages (~200 words) with matched seed terms and page numbers |
+| `passages.parquet` | land-relevant passages (~200 words) with matched seed terms, page numbers, and place tags (`places`, `doc_region_share`, `in_region`) |
 | `passages_rejected_sample.parquet` | 2% sample of rejected passages with reasons, for checking the filter |
 | `manifest.json` | counts per source and stage, parameters, lexicon hash, git commit |
 
 Stages: strip source boilerplate, extract text from PDFs (needs the optional
 `extract` extra), remove exact and near duplicates across all sources (MinHash,
 Jaccard ≥ 0.85), split into passages, keep passages that are long enough, read as
-text (OCR quality score), and match the seed lexicon. Speed is roughly 12 minutes
+text (OCR quality score), are not data tables (share of numeric tokens), and match
+the seed lexicon. Documents without a date (NEPATEC) get a year from the most
+frequent "Month YYYY" in their page headers (`year_inferred`). Each passage is
+tagged with the places it names (`stages/geo.py`); `in_region` marks passages about
+Arizona or the Southwest, for Part B to filter on. Nothing is dropped for place. Speed is roughly 12 minutes
 per million passages.
 
 To check a build:

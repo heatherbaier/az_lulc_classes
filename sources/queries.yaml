@@ -78,3 +78,22 @@ legiscan:
     max_text_queries: 1500
   queries:
     - 'groundwater|land use|zoning|annex|subdivision|agricultur|irrigat|solar|wildlife|state land|water|mining|urban heat|xeriscap|development|housing'
+
+# Arizona news on WordPress. The archives are small, so fetch everything ("*")
+# and let the passage filter pick land-related text. Not releasable as text.
+cronkite_news:
+  defaults:
+    # Sports (~4.5k posts) would match "park", "field", "stadium"; newscasts are video.
+    exclude_categories: [Sports, Olympics, 2024 Paris Olympics, Super Bowl 2023, World Cup 2026,
+                         World Series 2023, Final Four 2024, Spring Training 2026, Newscast]
+  queries:
+    - "*"
+
+az_luminaria:
+  queries:
+    - "*"
+
+az_mirror:
+  # Blocked from cloud IPs by a bot check; try from the ASU network.
+  queries:
+    - "*"
