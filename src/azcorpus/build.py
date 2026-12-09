@@ -25,7 +25,7 @@ import pyarrow.parquet as pq
 from azcorpus import __version__
 from azcorpus.lexicon import Lexicon
 from azcorpus.stages import dedup, extract
-from azcorpus.stages.clean import strip_boilerplate
+from azcorpus.stages.clean import infer_year, strip_boilerplate
 from azcorpus.stages.passages import passages_for
 from azcorpus.store import ARROW_SCHEMA, data_dir, read_raw
 
@@ -62,6 +62,10 @@ PASSAGE_SCHEMA = pa.schema(
         ("term_groups", pa.list_(pa.string())),
         ("releasable", pa.bool_()),
         ("reject_reasons", pa.list_(pa.string())),
+        ("places", pa.string()),
+        ("doc_region_share", pa.float32()),
+        ("in_region", pa.bool_()),
+        ("year_inferred", pa.bool_()),
         ("text", pa.large_string()),
     ]
 )
@@ -161,6 +165,12 @@ def build(
             else:
                 counts[d["source"]]["needs_extraction"] += 1
         d["text"] = strip_boilerplate(d.get("text") or "", d["source"])
+        if not d.get("year"):  # NEPATEC has no date field; read it from page headers
+            year = infer_year(d["text"], max_year=started.year)
+            if year:
+                d["year"] = year
+                d["_extra"]["year_inferred"] = True
+                counts[d["source"]]["year_inferred"] += 1
         if d["text"].strip():
             usable.append(d)
         else:
@@ -208,6 +218,7 @@ def build(
             c["passages_total"] += 1
             if kept:
                 c["passages_kept"] += 1
+                c["passages_kept_in_region"] += row["in_region"]
                 term_counts.update(row["specific_terms"])
                 kept_out.add(row)
             else:
@@ -215,6 +226,10 @@ def build(
                     c[f"passages_rejected_{r}"] += 1
                 if row is not None:
                     rejected_out.add(row)
+        c = counts[d["source"]]
+        share = d["_places"].region_share
+        scope = "no_places" if share is None else "region" if share >= 0.5 else "mostly_elsewhere"
+        c[f"documents_{scope}"] += 1
         if n % 1000 == 0:
             log.info("passages: %d / %d documents", n, len(canonical))
     kept_out.close()

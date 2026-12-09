@@ -158,7 +158,45 @@ def test_build_end_to_end(tmp_data_dir, capsys):
     assert m["totals"]["passages_kept"] == 1
     assert m["params"]["lexicon_digest"]
     assert json.loads((out / "manifest.json").read_text())["version"] == "vtest"
+    assert passages[0]["places"] == "arizona" and passages[0]["in_region"] is True  # Buckeye
 
     inspect("vtest", samples=1)
     report = capsys.readouterr().out
     assert "news_a" in report and "fallow" in report and "Concentration" in report
+
+
+def test_places_and_region_rule():
+    from azcorpus.stages import geo
+
+    az = geo.places("Brenda SEZ in La Paz County, Arizona, near Phoenix")
+    ks = geo.places("That area of Kansas east of U.S. 283 to the Nebraska border")
+    tribes = geo.places("the Colorado River Indian Tribes and Lake Mead")
+    assert (az.label, az.arizona) == ("arizona", 3)
+    assert ks.label == "other"
+    assert (tribes.arizona, tribes.southwest) == (1, 1)  # longest name wins over "Colorado River"
+    assert geo.places("West Virginia").other == 1 and geo.places("Glendale and Mesa").total == 0
+
+    none = geo.Places()
+    assert geo.in_region(az, 0.1) and not geo.in_region(ks, 0.9)
+    assert geo.in_region(none, 0.8) and not geo.in_region(none, 0.2) and geo.in_region(none, None)
+    assert geo.in_region(none, 0.2, local=True) and not geo.in_region(ks, 0.2, local=True)
+
+
+def test_infer_year_from_running_headers():
+    from azcorpus.stages.clean import infer_year
+
+    text = "Draft PEIS December 2010\fcites a June 1985 study\fDraft PEIS December 2010\fby March 2035, March 2035, March 2035"
+    assert infer_year(text, max_year=2026) == 2010
+    assert infer_year("issued May 2001 only once", max_year=2026) is None
+
+
+def test_tables_are_rejected():
+    from azcorpus.stages.clean import numeric_share
+
+    table = "IV-B 640 2.07 2.70 0.63 C IV-B 640 0.83 0.93 0.10 C IV-B 640 0.15 0.83 0.68 C " * 4
+    prose = "A total of 615.2 acres of State Trust land would be required under Alternative 3."
+    assert numeric_share(table) > 0.3 > numeric_share(prose)
+    lexicon = Lexicon({"scheme": {"x": {"Cropland": ["cropland"]}}, "filter": {"max_numeric": 0.3}})
+    doc = {"doc_id": "d", "source": "s", "source_type": "planning", "text": table + " cropland"}
+    (kept, reasons, _), = passages_for(doc, lexicon, reject_sample_rate=1.0)
+    assert not kept and "table" in reasons

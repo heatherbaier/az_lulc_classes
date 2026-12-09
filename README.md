@@ -89,14 +89,18 @@ Writes `data/corpus/<version>/`:
 |---|---|
 | `documents.parquet` | one canonical copy per duplicate cluster, with cleaned text and `cluster_size` |
 | `duplicates.parquet` | every other copy, pointing to its canonical `doc_id` (keeps repetition countable) |
-| `passages.parquet` | land-relevant passages (~200 words) with matched seed terms and page numbers |
+| `passages.parquet` | land-relevant passages (~200 words) with matched seed terms, page numbers, and place tags (`places`, `doc_region_share`, `in_region`) |
 | `passages_rejected_sample.parquet` | 2% sample of rejected passages with reasons, for checking the filter |
 | `manifest.json` | counts per source and stage, parameters, lexicon hash, git commit |
 
 Stages: strip source boilerplate, extract text from PDFs (needs the optional
 `extract` extra), remove exact and near duplicates across all sources (MinHash,
 Jaccard ≥ 0.85), split into passages, keep passages that are long enough, read as
-text (OCR quality score), and match the seed lexicon. Speed is roughly 12 minutes
+text (OCR quality score), are not data tables (share of numeric tokens), and match
+the seed lexicon. Documents without a date (NEPATEC) get a year from the most
+frequent "Month YYYY" in their page headers (`year_inferred`). Each passage is
+tagged with the places it names (`stages/geo.py`); `in_region` marks passages about
+Arizona or the Southwest, for Part B to filter on. Nothing is dropped for place. Speed is roughly 12 minutes
 per million passages.
 
 To check a build:

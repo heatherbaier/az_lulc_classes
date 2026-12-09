@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections import Counter
 
 # Whole lines to drop, per source. Matched against stripped lines.
 BOILERPLATE: dict[str, list[re.Pattern[str]]] = {
@@ -52,3 +53,34 @@ def quality(text: str) -> float:
         return 0.0
     good = sum(1 for t in alpha if (len(t) >= 3 and _VOWEL.search(t)) or t.lower() in _SHORT_WORDS)
     return good / len(alpha)
+
+
+def numeric_share(text: str) -> float:
+    """Share of tokens that contain a digit. Prose stays under ~0.15; data tables
+    (well logs, emission tables, milepost lists) run 0.4 and up."""
+    tokens = text.split()
+    if not tokens:
+        return 0.0
+    return sum(1 for t in tokens if any(c.isdigit() for c in t)) / len(tokens)
+
+
+_MONTH_YEAR = re.compile(
+    r"\b(?:January|February|March|April|May|June|July|August|September|October|November|December"
+    r"|Jan\.|Feb\.|Mar\.|Apr\.|Aug\.|Sept?\.|Oct\.|Nov\.|Dec\.)\s+(?:\d{1,2},\s+)?(19[6-9]\d|20[0-4]\d)\b"
+)
+
+
+def infer_year(text: str, max_year: int, min_count: int = 2) -> int | None:
+    """Publication year for documents without a date field (NEPATEC).
+
+    Report pages carry the issue date in running headers or footers ('Draft Solar
+    PEIS 8.1-162 December 2010'), so the most frequent 'Month YYYY' is usually the
+    document's date. Cited older dates are rarer than the header. The most common
+    year must appear at least `min_count` times; ties go to the later year.
+    Years after `max_year` (e.g. future milestones) are ignored.
+    """
+    years = Counter(int(y) for y in _MONTH_YEAR.findall(text) if int(y) <= max_year)
+    if not years:
+        return None
+    year, n = max(years.items(), key=lambda kv: (kv[1], kv[0]))
+    return year if n >= min_count else None
