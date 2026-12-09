@@ -99,6 +99,16 @@ Jaccard ≥ 0.85), split into passages, keep passages that are long enough, read
 text (OCR quality score), and match the seed lexicon. Speed is roughly 12 minutes
 per million passages.
 
+To check a build:
+
+```bash
+azcorpus inspect v0.1 > inspect_v0.1.txt     # --seed N for other samples
+```
+
+It reports each source's share of kept passages, the largest projects or documents
+per source, how many passages got in on general words alone, counts by decade, top
+seed terms, and random samples of kept and rejected passages to read.
+
 **Seed lexicon** (`sources/seed_lexicon.yaml`): class names from NLCD, Anderson,
 Chesapeake, MAG and CAP LTER, Southwest-specific terms, and broad land vocabulary.
 It only decides which passages are about land; it does not limit the classes the
