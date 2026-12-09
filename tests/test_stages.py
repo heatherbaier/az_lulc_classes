@@ -200,3 +200,34 @@ def test_tables_are_rejected():
     doc = {"doc_id": "d", "source": "s", "source_type": "planning", "text": table + " cropland"}
     (kept, reasons, _), = passages_for(doc, lexicon, reject_sample_rate=1.0)
     assert not kept and "table" in reasons and "no_land_terms" not in reasons
+
+
+def test_ambiguous_terms_need_a_real_land_word():
+    lex = Lexicon(
+        {
+            "schemes": {"x": {"classes": {"Water": ["stream", "lake"], "Barren": ["landfill"]}}},
+            "generic": ["land", "hospital"],
+            "ambiguous": ["stream", "lake", "hospital"],
+        }
+    )
+    waste = lex.match("monitor each process stream at the plant")
+    assert waste.specific == set() and waste.generic == {"stream"} and not lex.is_relevant(waste)
+    assert lex.is_relevant(lex.match("the landfill and its leachate stream"))
+    assert not lex.is_relevant(lex.match("the Lake Havasu City hospital board"))  # two ambiguous words only
+    assert lex.is_relevant(lex.match("the lake shore and the land around it"))
+
+
+def test_fix_letter_spacing():
+    from azcorpus.stages.clean import fix_letter_spacing
+
+    spaced = "A  s u r v e y  w o u l d  b e  c o m p l e t e d  b e f o r e  w o r k"
+    assert fix_letter_spacing(spaced) == ("A survey would be completed before work", 1, 0)
+    assert fix_letter_spacing("A s u r v e y w o u l d b e d o n e")[1:] == (0, 1)
+    assert fix_letter_spacing("Normal  text  with  double  spaces.")[0] == "Normal  text  with  double  spaces."
+
+
+def test_sentence_cut_by_page_break_is_carried_over():
+    cut = "The basin and range topography of the Chihuahuan Desert consists of broad valleys bordered by"
+    chunks = split(cut + "\fjagged mountain ranges. " + "Next topic sentence here. " * 5 + "\fA new page.")
+    assert chunks[0].page == 1 and chunks[0].text.startswith("The basin") and "jagged mountain ranges" in chunks[0].text
+    assert chunks[-1].page == 3

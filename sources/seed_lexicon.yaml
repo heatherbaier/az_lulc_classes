@@ -312,6 +312,22 @@ generic:
 # "methods were developed", "site visit", "construction equipment"): site, developed,
 # built, construction, expansion, surface, district, field, growth, map.
 
+# Class words with frequent non-land senses. They keep their class, but count only
+# as generic words, so a passage needs a second land word to pass. Chosen from the
+# v0.4 top terms: "stream" (waste stream, process stream), "lake"/"park" (place
+# names, parking), "wash", "reservation" (bookings), "building"/"hospital"
+# (institutions), "commercial"/"industrial" (commercial fishing, industrial users).
+ambiguous:
+  - stream
+  - lake
+  - park
+  - wash
+  - reservation
+  - building
+  - hospital
+  - commercial
+  - industrial
+
 # Phrases that contain land words but are not about land. They are skipped, so
 # "Forest Service" no longer counts as "forest", nor "Bureau of Land Management"
 # as "land". Added after the v0.1 build, where these inflated the top terms.

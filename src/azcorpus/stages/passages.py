@@ -69,10 +69,17 @@ def _split_long(paragraph: str) -> list[str]:
     return pieces
 
 
+_ENDS_SENTENCE = re.compile(r"[.!?:;\"”')\]]$")
+
+
 def split(text: str) -> list[Chunk]:
+    """Chunks within pages. A page's last chunk that stops mid-sentence and is
+    shorter than TARGET is carried onto the next page (keeping its start page),
+    so sentences cut by a page break are not dropped as too short."""
     pages = text.split("\f")
     paged = len(pages) > 1
     chunks: list[Chunk] = []
+    carry: Chunk | None = None
     for number, page_text in enumerate(pages, 1):
         pieces: list[str] = []
         for para in _PARAGRAPH.split(page_text):
@@ -80,7 +87,20 @@ def split(text: str) -> list[Chunk]:
             if not para:
                 continue
             pieces += _split_long(para) if len(para.split()) > MAX else [para]
-        chunks += _pack(pieces, number if paged else None)
+        page_chunks = list(_pack(pieces, number if paged else None))
+        if carry is not None:
+            if page_chunks and carry.n_words + page_chunks[0].n_words <= MAX:
+                first = page_chunks[0]
+                page_chunks[0] = Chunk(f"{carry.text} {first.text}", carry.page, carry.n_words + first.n_words)
+            else:
+                chunks.append(carry)
+            carry = None
+        if (paged and number < len(pages) and page_chunks and page_chunks[-1].n_words < TARGET
+                and not _ENDS_SENTENCE.search(page_chunks[-1].text)):
+            carry = page_chunks.pop()
+        chunks += page_chunks
+    if carry is not None:
+        chunks.append(carry)
     return chunks
 
 

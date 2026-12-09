@@ -26,6 +26,7 @@ class Term:
     tier: str  # "scheme", "regional", "generic", or "ignore" (consumed, never counted)
     group: str  # scheme name (nlcd, anderson...), regional category, or "generic"
     label: str  # class name for scheme terms, else the term itself
+    weak: bool = False  # listed under `ambiguous`: keeps its class, counts as generic
 
 
 @dataclass
@@ -34,11 +35,16 @@ class Match:
 
     @property
     def specific(self) -> set[str]:
-        return {t.text for t in self.terms if t.tier != "generic"}
+        return {t.text for t in self.terms if t.tier != "generic" and not t.weak}
 
     @property
     def generic(self) -> set[str]:
-        return {t.text for t in self.terms if t.tier == "generic"}
+        """General land words, plus ambiguous class words ("stream", "park")."""
+        return {t.text for t in self.terms if t.tier == "generic" or t.weak}
+
+    @property
+    def has_core_generic(self) -> bool:
+        return any(t.tier == "generic" and not t.weak for t in self.terms)
 
     @property
     def groups(self) -> set[str]:
@@ -99,6 +105,14 @@ class Lexicon:
                 add(t, "regional", category, t)
         for t in config.get("generic") or []:
             add(t, "generic", "generic", t)
+        # Class words with common non-land senses ("waste stream", "wash your hands",
+        # "Lake Havasu City"): still recorded with their class, but on their own they
+        # count like generic words, so a passage needs other land words to pass.
+        for t in config.get("ambiguous") or []:
+            key = t.strip().lower()
+            if key in seen:
+                old = seen[key]
+                seen[key] = Term(old.text, old.tier, old.group, old.label, weak=True)
         # Phrases that contain land words but aren't about land ("Forest Service").
         # They override any tier, and as longer matches they win over their parts.
         for t in config.get("ignore") or []:
@@ -135,4 +149,8 @@ class Lexicon:
         return Match(list(found.values()))
 
     def is_relevant(self, match: Match) -> bool:
-        return bool(match.specific) or len(match.generic) >= self.filter["min_generic"]
+        """One specific term, or `min_generic` general words of which at least one is
+        not an ambiguous class word (two ambiguous words alone do not pass)."""
+        if match.specific:
+            return True
+        return len(match.generic) >= self.filter["min_generic"] and match.has_core_generic

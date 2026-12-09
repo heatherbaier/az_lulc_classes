@@ -85,17 +85,44 @@ _MONTH_YEAR = re.compile(
 )
 
 
-def infer_year(text: str, max_year: int, min_count: int = 2) -> int | None:
+def infer_year(text: str, max_year: int, min_year: int = 1960, min_count: int = 2) -> int | None:
     """Publication year for documents without a date field (NEPATEC).
 
     Report pages carry the issue date in running headers or footers ('Draft Solar
     PEIS 8.1-162 December 2010'), so the most frequent 'Month YYYY' is usually the
     document's date. Cited older dates are rarer than the header. The most common
     year must appear at least `min_count` times; ties go to the later year.
-    Years after `max_year` (e.g. future milestones) are ignored.
+    Years outside `min_year`..`max_year` (citations, future milestones) are ignored.
     """
-    years = Counter(int(y) for y in _MONTH_YEAR.findall(text) if int(y) <= max_year)
+    years = Counter(int(y) for y in _MONTH_YEAR.findall(text) if min_year <= int(y) <= max_year)
     if not years:
         return None
     year, n = max(years.items(), key=lambda kv: (kv[1], kv[0]))
     return year if n >= min_count else None
+
+
+_WORD_GAP = re.compile(r" {2,}|\t+")
+
+
+def fix_letter_spacing(text: str) -> tuple[str, int, int]:
+    """Rejoin letter-spaced lines from some PDF extractions:
+    'A  s u r v e y   w o u l d' -> 'A survey would'.
+
+    Only lines where most tokens are single characters are touched, and only when
+    word gaps are wider than letter gaps (2+ spaces); without that, word
+    boundaries cannot be recovered and the line is left as is. Returns
+    (text, lines fixed, letter-spaced lines left unfixed).
+    """
+    fixed = unfixable = 0
+    out = []
+    for line in text.split("\n"):
+        toks = line.split()
+        if len(toks) >= 12 and sum(len(t) == 1 for t in toks) / len(toks) >= 0.7:
+            if _WORD_GAP.search(line.strip()):
+                words = [w.replace(" ", "") for w in _WORD_GAP.split(line.strip())]
+                line = " ".join(w for w in words if w)
+                fixed += 1
+            else:
+                unfixable += 1
+        out.append(line)
+    return "\n".join(out), fixed, unfixable
