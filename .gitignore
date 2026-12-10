@@ -12,3 +12,5 @@ __pycache__/
 data/*
 !data/README.md
 .env
+logs/*
+!logs/.gitkeep
