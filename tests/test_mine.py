@@ -7,11 +7,11 @@ import pytest
 
 from azcorpus.build import build
 from azcorpus.mine import load_config, normalize_term, run_dir
-from azcorpus.mine.inventory import inventory
+from azcorpus.mine.inventory import inventory, land_assoc
 from azcorpus.mine.terms import TERM_SCHEMA, mmr
 from azcorpus.mine.workset import make_workset, read_workset
 from azcorpus.schema import Document, SourceType
-from azcorpus.store import RunWriter
+from azcorpus.store import RunWriter, data_dir
 
 LAND = (
     "Developers in Buckeye, Arizona converted fallowed alfalfa fields and pecan orchards into "
@@ -117,6 +117,9 @@ def test_content_phrase_filter():
 
     assert content_phrase("right_of_way") and content_phrase("active_management_area")
     assert not any(content_phrase(p) for p in ("he_said", "more_than", "has_been", "it_s", "u_s"))
+    assert not content_phrase("blm_az_c030") and not content_phrase("43_cfr")
+    from azcorpus.mine.terms import _tokens
+    assert _tokens("See https://cronkitenews.azpbs.org/wp/x and www.blm.gov for alfalfa") == ["see", "and", "for", "alfalfa"]
 
 
 def test_noun_chunks_end_to_end():
@@ -159,10 +162,34 @@ def test_land_association_and_names():
     # every workset passage mentions both; only "section" is also common in background text
     write("noun_chunks", [(p, t) for p in pids for t in ("pecan orchards", "section", "Lake Mead", "Lake Mead")]
           + [(p, "Affected Environment") for p in pids] + [(p, "affected environment") for p in pids[:1]])
-    write("background", [(f"bg{i}", "section") for i in range(40)] + [(f"bg{i}", "comment") for i in range(40)])
-    inventory("v1", min_passages=1)
+    write("background", [(f"bg{i}", "section") for i in range(40)] + [(f"bg{i}", "comment") for i in range(40)]
+          + [(f"news{i}", "purpose and need") for i in range(2)])
+    # background passages: 40 rejected planning passages and 40 rejected news passages
+    planning = {r["source_type"] for r in read_workset("v1").to_pylist() if r["source"] == "nepatec"}.pop()
+    news = {r["source_type"] for r in read_workset("v1").to_pylist() if r["source"] == "news"}.pop()
+    pq.write_table(pa.Table.from_pylist(
+        [{"passage_id": f"bg{i}", "source_type": planning} for i in range(40)]
+        + [{"passage_id": f"news{i}", "source_type": news} for i in range(40)]),
+        data_dir() / "corpus" / "v1" / "passages_rejected_sample.parquet")
+    inventory("v1", min_passages=1, min_stratum=1)
     inv = {r["term"]: r for r in pq.read_table(out / "term_inventory.parquet").to_pylist()}
     assert inv["pecan orchard"]["land_assoc"] > 2 > inv["section"]["land_assoc"]
     assert inv["section"]["bg_passages"] == 40
+    assert set(json.loads(inv["pecan orchard"]["land_assoc_by_type"])) == {planning, news}
     assert inv["lake mead"]["is_name"]  # "Mead" is always capitalized
     assert not inv["affected environment"]["is_name"]  # a heading: its words also appear in lower case
+
+
+def test_land_assoc_compares_within_source_type():
+    """EIS boilerplate is in every planning passage, kept or rejected. Most kept passages
+    are planning and most rejected ones news, so pooled counts would call it land-related."""
+    from collections import Counter
+
+    ws_size, bg_size = Counter(planning=900, news=100), Counter(planning=100, news=900)
+    bg = {"planning": Counter({"purpose and need": 100}), "news": Counter()}
+    r = land_assoc(Counter(planning=900), bg, ws_size, bg_size, ["planning", "news"], "purpose and need")
+    assert abs(r["land_assoc"]) < 0.1  # pooled: log2((900/1000) / (100/1000)) > 3
+    bg = {"planning": Counter({"orchard": 1}), "news": Counter({"orchard": 9})}
+    r = land_assoc(Counter(planning=300, news=30), bg, ws_size, bg_size, ["planning", "news"], "orchard")
+    assert r["land_assoc"] > 3
+    assert land_assoc(Counter(), bg, ws_size, bg_size, [], "orchard")["land_assoc"] is None

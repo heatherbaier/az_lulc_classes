@@ -184,11 +184,13 @@ def background(workset: str, config: dict[str, Any], limit: int | None = None) -
 # --- phrases -----------------------------------------------------------------------
 
 _WORD = re.compile(r"[^\W_]+")
+_URL = re.compile(r"https?://\S+|www\.\S+|\S+\.(?:org|com|gov|edu)\S*")
 
 
 def _tokens(text: str) -> list[str]:
-    """Lower-case word tokens, keeping accented letters ('español', 'ciénega')."""
-    return _WORD.findall(text.lower())
+    """Lower-case word tokens, keeping accented letters ('español', 'ciénega'), with
+    URLs removed."""
+    return _WORD.findall(_URL.sub(" ", text).lower())
 
 
 _PHRASE_DROP = {"said", "says", "say", "told", "according", "s", "t"}
@@ -201,6 +203,8 @@ def content_phrase(phrase: str) -> bool:
 
     words = phrase.split("_")
     if len(words) < 2 or any(w in _PHRASE_DROP for w in words):
+        return False
+    if any(any(c.isdigit() for c in w) for w in words):  # document ids, CFR citations
         return False
     edges = (words[0], words[-1])
     return all(len(w) > 1 and w not in STOPWORDS and not w.isdigit() for w in edges)
