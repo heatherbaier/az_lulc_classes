@@ -18,7 +18,9 @@ WORKSET="${WORKSET:-$CORPUS}"
 DATA="${DATA:-/data/hbaier/azcorpus}"
 
 module load mamba/latest
+set +u  # conda (de)activation scripts read unset variables
 source activate azcorpus-mine
+set -u
 cd "$SLURM_SUBMIT_DIR"
 
 if [ ! -f "$DATA/mining/$WORKSET/workset.parquet" ]; then

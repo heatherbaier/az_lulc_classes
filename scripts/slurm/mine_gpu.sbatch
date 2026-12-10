@@ -20,7 +20,9 @@ DATA="${DATA:-/data/hbaier/azcorpus}"
 STEPS="${STEPS:-embed keyphrases gliner}"
 
 module load mamba/latest
+set +u  # conda (de)activation scripts read unset variables
 source activate azcorpus-mine
+set -u
 cd "$SLURM_SUBMIT_DIR"
 export HF_HOME="${HF_HOME:-$DATA/cache/huggingface}"
 nvidia-smi --query-gpu=name,memory.total --format=csv
