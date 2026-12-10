@@ -19,9 +19,11 @@ One row per normalized term:
                      "Affected Environment" are not names, since their words appear in
                      lower case elsewhere
   bg_passages        background passages (rejected as not about land) containing it
-  land_assoc         log2 of the term's rate in the workset over its rate in the
-                     background (+0.5 smoothing). High: tied to land text ("fallow field").
-                     Near 0 or below: general or report vocabulary ("section", "comment")
+  land_assoc         log2 of the term's rate in land passages over its rate in rejected
+                     passages, computed within each source type and combined (see
+                     land_assoc()). High: tied to land text ("fallow field"). Near 0 or
+                     below: general or report vocabulary ("section", "purpose and need")
+  land_assoc_by_type JSON {source_type: value}
   seed_tier          scheme / regional / generic if the seed lexicon lists it, else null
                      (null = candidate concept the seed vocabulary does not have)
 
@@ -43,6 +45,7 @@ import pyarrow.parquet as pq
 
 from azcorpus.lexicon import Lexicon
 from azcorpus.mine import normalize_term, require, run_dir, write_manifest
+from azcorpus.store import data_dir
 
 log = logging.getLogger(__name__)
 
@@ -56,11 +59,45 @@ def is_name(surface: str | None) -> bool:
     return len(words) > 1 and all(w[:1].isupper() for w in words if w.isalpha() and len(w) > 3)
 
 
+MIN_STRATUM = 100  # passages per source type, on each side, to compute land_assoc
+
+
 def _seed_tiers(lexicon: Lexicon) -> dict[str, str]:
-    return {normalize_term(t.text): t.tier for t in lexicon.terms if t.tier != "ignore"}
+    """Seed tier per normalized term; "ignore" phrases (agency names such as 'Forest
+    Service') are included so they are not reported as new concepts."""
+    return {normalize_term(t.text): t.tier for t in lexicon.terms}
 
 
-def inventory(workset: str, min_passages: int = 5, lexicon_path: str | None = None) -> dict[str, Any]:
+def land_assoc(ws_counts: Counter, bg_by_type: dict[str, Counter], ws_size: Counter, bg_size: Counter,
+               strata: list[str], term: str) -> dict[str, Any]:
+    """Land association compared within each source type, then combined.
+
+    Comparing all land passages with all rejected passages would mostly contrast
+    sources (environmental reviews are mostly kept, news mostly rejected), so EIS
+    boilerplate ("purpose and need") would look land-related. Within a source type,
+    a term common in both kept and rejected passages scores near 0.
+
+    Per type: log2((a + 0.5) / N) - log2((b + 0.5) / M), with a, b the passages
+    containing the term among N workset and M background passages of that type.
+    Combined: mean over types weighted by a + b (types where the term never occurs
+    do not count). None when no type has enough passages."""
+    per_type, weights = {}, {}
+    for t in strata:
+        a, b = ws_counts.get(t, 0), bg_by_type[t].get(term, 0)
+        if a + b == 0:
+            continue
+        per_type[t] = math.log2((a + 0.5) / ws_size[t]) - math.log2((b + 0.5) / bg_size[t])
+        weights[t] = a + b
+    if not per_type:
+        return {"land_assoc": None, "land_assoc_by_type": None}
+    total = sum(weights.values())
+    combined = sum(per_type[t] * weights[t] for t in per_type) / total
+    return {"land_assoc": round(combined, 2),
+            "land_assoc_by_type": json.dumps({t: round(v, 2) for t, v in per_type.items()})}
+
+
+def inventory(workset: str, min_passages: int = 5, lexicon_path: str | None = None,
+              min_stratum: int = MIN_STRATUM) -> dict[str, Any]:
     out = run_dir(workset)
     started = time.time()
     ws = pq.read_table(
@@ -116,19 +153,27 @@ def inventory(workset: str, min_passages: int = 5, lexicon_path: str | None = No
 
     proper = {w for w, n in word_total.items() if n >= 5 and word_caps[w] / n >= 0.9}
 
-    background: Counter = Counter()
-    n_background = 0
+    # Background: noun chunks of passages rejected as not about land, per source type.
+    bg_by_type: dict[str, Counter] = defaultdict(Counter)  # source_type -> term -> passages
+    bg_size: Counter = Counter()  # source_type -> background passages
     bg_path = out / "terms_background.parquet"
     if bg_path.exists():
+        corpus = json.loads(require(workset, "workset.manifest.json", "workset").read_text())["corpus_version"]
+        sample = pq.read_table(data_dir() / "corpus" / corpus / "passages_rejected_sample.parquet",
+                               columns=["passage_id", "source_type"])
+        type_of = dict(zip(sample.column("passage_id").to_pylist(), sample.column("source_type").to_pylist()))
         bg = pq.read_table(bg_path, columns=["passage_id", "surface"])
         seen_pairs = set()
         for pid, surf in zip(bg.column("passage_id").to_pylist(), bg.column("surface").to_pylist()):
             term = normalize_term(surf)
             if term and (pid, term) not in seen_pairs:
                 seen_pairs.add((pid, term))
-                background[term] += 1
-        n_background = len(set(bg.column("passage_id").to_pylist()))
-        del bg, seen_pairs
+                bg_by_type[type_of.get(pid, "unknown")][term] += 1
+        bg_size.update(type_of.get(p, "unknown") for p in set(bg.column("passage_id").to_pylist()))
+        del bg, seen_pairs, sample, type_of
+    ws_size = Counter(m["source_type"] for m in meta.values())
+    # Only source types with enough passages on both sides give a stable comparison.
+    strata = [t for t in bg_size if bg_size[t] >= min_stratum and ws_size[t] >= min_stratum]
     n_workset = len(meta)
 
     seeds = _seed_tiers(Lexicon.load(lexicon_path))
@@ -158,9 +203,8 @@ def inventory(workset: str, min_passages: int = 5, lexicon_path: str | None = No
             # seldom seen with its case, e.g. found only by phrases: "pima county").
             "is_name": any(w in proper for w in term.split())
             and (occurrences[term] < 5 or named[term] / occurrences[term] >= 0.5),
-            "bg_passages": background[term] if n_background else None,
-            "land_assoc": round(math.log2(((len(ms) + 0.5) / n_workset) / ((background[term] + 0.5) / n_background)), 2)
-            if n_background else None,
+            "bg_passages": sum(bg_by_type[t][term] for t in bg_by_type) if bg_size else None,
+            **land_assoc(Counter(m["source_type"] for m in ms), bg_by_type, ws_size, bg_size, strata, term),
             "seed_tier": seeds.get(term),
         })
     rows.sort(key=lambda r: -r["passages"])
@@ -170,12 +214,14 @@ def inventory(workset: str, min_passages: int = 5, lexicon_path: str | None = No
         ("by_source_type", pa.string()), ("by_decade", pa.string()), ("first_year", pa.int32()),
         ("last_year", pa.int32()), ("gliner_labels", pa.string()), ("keyphrase_passages", pa.int32()),
         ("gliner_passages", pa.int32()), ("name_share", pa.float32()), ("is_name", pa.bool_()),
-        ("bg_passages", pa.int32()), ("land_assoc", pa.float32()), ("seed_tier", pa.string()),
+        ("bg_passages", pa.int32()), ("land_assoc", pa.float32()), ("land_assoc_by_type", pa.string()),
+        ("seed_tier", pa.string()),
     ])
     pq.write_table(pa.Table.from_pylist(rows, schema=schema), out / "term_inventory.parquet")
     info = {
         "methods": used, "min_passages": min_passages, "terms": len(rows),
-        "workset_passages": n_workset, "background_passages": n_background,
+        "workset_passages": n_workset, "background_passages": dict(bg_size),
+        "land_assoc_source_types": strata,
         "terms_in_seed_lexicon": sum(1 for r in rows if r["seed_tier"]),
         "seconds": round(time.time() - started),
     }
@@ -192,12 +238,12 @@ def show(workset: str, top: int = 40, min_for_assoc: int = 50) -> None:
     has_bg = any(r["land_assoc"] is not None for r in table)
     lists = [("Most frequent terms", table[:top])]
     if has_bg:
-        common = [r for r in new if r["passages"] >= min_for_assoc]
+        common = [r for r in new if r["passages"] >= min_for_assoc and r["land_assoc"] is not None]
         lists += [
             (f"Most land-associated NEW terms (land_assoc, >= {min_for_assoc} passages)",
              sorted(common, key=lambda r: -r["land_assoc"])[:top]),
-            ("Most frequent NEW terms with land_assoc >= 1 (twice as common in land text)",
-             [r for r in new if r["land_assoc"] >= 1][:top]),
+            ("Most frequent NEW terms with land_assoc >= 2 (4x as common in land text)",
+             [r for r in new if r["land_assoc"] is not None and r["land_assoc"] >= 2][:top]),
             ("Least land-associated frequent terms (report and general vocabulary)",
              sorted(common, key=lambda r: r["land_assoc"])[:top // 2]),
         ]
