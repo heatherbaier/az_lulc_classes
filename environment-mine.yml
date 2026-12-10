@@ -5,7 +5,9 @@
 # Create on Sol (the GPU build of PyTorch needs a CUDA version; login nodes have
 # no GPU, so tell mamba which one to target):
 #   module load mamba/latest
-#   CONDA_OVERRIDE_CUDA=12.4 mamba env create -f environment-mine.yml
+#   CONDA_OVERRIDE_CUDA=12.6 mamba env create -f environment-mine.yml
+# (the CUDA version must not exceed what the GPU driver supports: "CUDA Version"
+# in nvidia-smi on a GPU node)
 #   source activate azcorpus-mine
 #
 # Model weights download from Hugging Face on first use into $HF_HOME; point it at
@@ -23,8 +25,8 @@ dependencies:
   - datasketch>=1.6
   - pandas
   - numpy
-  - pytorch-gpu
-  - cuda-version=12.4
+  - pytorch-gpu>=2.6  # current transformers refuses older PyTorch
+  - cuda-version>=12.6,<13  # conda-forge builds PyTorch >= 2.6 for CUDA 12.6+
   - spacy>=3.7
   - spacy-model-en_core_web_sm
   - gensim>=4.3

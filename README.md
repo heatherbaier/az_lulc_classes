@@ -152,7 +152,7 @@ and each step writes into `data/mining/<workset>/` with a manifest.
 Every step takes `--limit N` to try it on the first N passages. On Sol:
 
 ```bash
-CONDA_OVERRIDE_CUDA=12.4 mamba env create -f environment-mine.yml
+CONDA_OVERRIDE_CUDA=12.6 mamba env create -f environment-mine.yml
 sbatch --export=ALL,CORPUS=v0.5 scripts/slurm/mine_cpu.sbatch
 sbatch --export=ALL,WORKSET=v0.5 --dependency=afterok:<cpu job id> scripts/slurm/mine_gpu.sbatch
 ```
