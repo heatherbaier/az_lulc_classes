@@ -1,0 +1,54 @@
+# Settings for Part B (`azcorpus mine ...`). Every run copies the settings it used
+# into its manifest, so results stay traceable after this file changes.
+
+workset:
+  # Only passages tagged as about Arizona or the Southwest (stages/geo.py).
+  in_region_only: true
+  # At most this many passages per NEPATEC project (other sources: per document),
+  # chosen by a stable hash of the passage id, so reruns pick the same ones.
+  # Keeps a handful of very large EISs from dominating term counts. Each kept
+  # passage carries `group_weight` (group size / kept) to restore raw counts.
+  cap_per_group: 200
+
+noun_chunks:
+  spacy_model: en_core_web_sm
+  n_process: null         # CPU processes; null = the Slurm job's --cpus-per-task (else 1)
+  batch_size: 256
+  max_words: 5            # longer chunks are dropped
+  keep_proper_nouns: false  # chunks made only of proper nouns (places, people, agencies)
+
+phrases:
+  # gensim Phrases with normalized PMI scoring; two passes give up to 3-word phrases.
+  min_count: 20
+  threshold: 0.5
+
+embed:
+  # Passage embeddings, reused by keyphrases and (later) BERTopic.
+  model: sentence-transformers/all-mpnet-base-v2
+  batch_size: 128
+
+keyphrases:
+  # KeyBERT-style: score each passage's own noun chunks by cosine similarity to
+  # the passage embedding, then pick a diverse top_n with maximal marginal
+  # relevance. Candidates seen in fewer than min_df passages are skipped.
+  top_n: 5
+  diversity: 0.5
+  min_df: 3
+  batch_size: 512
+
+gliner:
+  # Zero-shot entity tagging: finds land types that are not in the seed lexicon.
+  model: urchade/gliner_medium-v2.1
+  threshold: 0.4
+  batch_size: 16
+  labels:
+    - land use
+    - land cover
+    - vegetation type
+    - agricultural land
+    - built environment
+    - infrastructure
+    - water body
+    - landform
+    - protected area
+    - development project

@@ -7,22 +7,25 @@ A text-derived land use / land cover class scheme for the Southwest. See
 ## Repository layout
 
 ```
-src/azcorpus/          Part A corpus pipeline (installable package, no analysis code)
+src/azcorpus/          the pipeline (installable package)
   schema.py            Document: the one record type every connector produces
   connectors/          one module per source; fetch only, no shared processing
   stages/              shared stages: clean -> extract -> dedup -> passages
   lexicon.py           seed-term matching for the passage filter
   build.py             `azcorpus build`: raw data -> versioned corpus
+  diagnostics.py       `azcorpus inspect`: report on a built corpus
+  mine/                Part B: `azcorpus mine` (workset, term extraction, inventory)
   store.py             Parquet output + per-run manifests
   cli.py               `azcorpus` command
-sources/               query configs and the seed lexicon (YAML)
+sources/               query configs, seed lexicon, Part B settings (mining.yaml)
+scripts/slurm/         Slurm jobs for the HPC (Part B CPU and GPU steps)
 tests/                 offline tests with recorded fixtures
 data/                  not in git; set AZCORPUS_DATA to store elsewhere
 docs/                  notes and source survey
 ```
 
-Analysis code for Parts B–E should import from `azcorpus` and never the other way
-round, so the pipeline can be split into its own repo later if needed.
+Part B code lives in `azcorpus.mine` and imports its heavy libraries (spaCy, torch)
+inside each step, so the Part A tools run without them.
 
 ## Setup
 
@@ -128,6 +131,30 @@ land words, so land concepts nobody listed still get in, and the rejected sample
 shows what is dropped. The Chesapeake, MAG and CAP LTER lists were drafted from
 memory and must be checked against official documentation. Tune the filter there
 (`min_generic`, `min_words`, `min_quality`) and add terms freely.
+
+## Part B: mining candidate concepts
+
+Needs the second environment (`environment-mine.yml`: spaCy, gensim, PyTorch with
+CUDA, sentence-transformers, GLiNER, BERTopic). Settings are in `sources/mining.yaml`,
+and each step writes into `data/mining/<workset>/` with a manifest.
+
+| Step | Where | Output |
+|---|---|---|
+| `azcorpus mine workset v0.5` | CPU, minutes | in-region passages, capped at 200 per NEPATEC project or document, with weights |
+| `azcorpus mine nouns v0.5` | CPU, ~20–30 min on 16 cores | spaCy noun chunks per passage |
+| `azcorpus mine phrases v0.5` | CPU | multi-word collocations (gensim, NPMI) |
+| `azcorpus mine embed v0.5` | GPU | passage embeddings (reused by BERTopic) |
+| `azcorpus mine keyphrases v0.5` | GPU | top noun chunks per passage, KeyBERT-style |
+| `azcorpus mine gliner v0.5` | GPU, the slowest step | zero-shot land-type entities |
+| `azcorpus mine inventory v0.5` | CPU | one table of every term, with counts by method, source type and decade, and whether the seed lexicon has it |
+
+Every step takes `--limit N` to try it on the first N passages. On Sol:
+
+```bash
+CONDA_OVERRIDE_CUDA=12.4 mamba env create -f environment-mine.yml
+sbatch --export=ALL,CORPUS=v0.5 scripts/slurm/mine_cpu.sbatch
+sbatch --export=ALL,WORKSET=v0.5 --dependency=afterok:<cpu job id> scripts/slurm/mine_gpu.sbatch
+```
 
 ## Adding a connector
 

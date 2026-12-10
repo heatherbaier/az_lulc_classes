@@ -1,4 +1,4 @@
-"""Command line: `azcorpus list`, `fetch`, `status`, `build`, `inspect`.
+"""Command line: `azcorpus list`, `fetch`, `status`, `build`, `inspect`, `mine`.
 
 Examples:
     azcorpus fetch openalex --query "groundwater fallowing Arizona" --max 50
@@ -150,6 +150,36 @@ def cmd_inspect(args: argparse.Namespace) -> None:
     inspect(args.version, samples=args.samples, top=args.top, seed=args.seed)
 
 
+def cmd_mine(args: argparse.Namespace) -> None:
+    from azcorpus.mine import load_config
+
+    config = load_config(args.config)
+    step = args.step
+    if step == "workset":
+        from azcorpus.mine.workset import make_workset
+
+        info = make_workset(args.target, args.name, config, overwrite=args.overwrite)
+        name = args.name or args.target
+        print(f"Workset {name}: {info['passages']:,} passages")
+        for source, c in info["counts"].items():
+            print(f"  {source:18s} corpus {c.get('passages_corpus', 0):>9,d}  in scope {c.get('passages_in_scope', 0):>9,d}"
+                  f"  workset {c.get('passages_workset', 0):>9,d}  groups {c.get('groups', 0):>6,d}")
+        return
+    if step == "inventory":
+        from azcorpus.mine.inventory import inventory, show
+
+        info = inventory(args.target, min_passages=args.min_passages)
+        print(f"{info['terms']:,} terms ({info['terms_in_seed_lexicon']:,} in the seed lexicon) from {info['methods']}\n")
+        show(args.target, top=args.top)
+        return
+    from azcorpus.mine import terms
+
+    func = {"nouns": terms.nouns, "phrases": terms.phrases, "embed": terms.embed,
+            "keyphrases": terms.keyphrases, "gliner": terms.gliner}[step]
+    info = func(args.target, config, limit=args.limit)
+    print(json.dumps({k: v for k, v in info.items() if k != "settings"}, indent=2, default=str))
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="azcorpus", description=__doc__.splitlines()[0])
     parser.add_argument("-v", "--verbose", action="store_true")
@@ -187,6 +217,23 @@ def main(argv: list[str] | None = None) -> None:
     p_inspect.add_argument("--top", type=int, default=12, help="Rows in the top-N tables")
     p_inspect.add_argument("--seed", type=int, default=0, help="Change to see different samples")
     p_inspect.set_defaults(func=cmd_inspect)
+
+    p_mine = sub.add_parser(
+        "mine", parents=[common],
+        help="Part B: workset, term extraction, embeddings, inventory (needs environment-mine.yml)",
+    )
+    p_mine.add_argument(
+        "step", choices=["workset", "nouns", "phrases", "embed", "keyphrases", "gliner", "inventory"],
+        help="workset takes a corpus version; every other step takes a workset name",
+    )
+    p_mine.add_argument("target", help="Corpus version (workset step) or workset name (other steps)")
+    p_mine.add_argument("--name", help="Workset name (workset step; default: the corpus version)")
+    p_mine.add_argument("--config", help="Settings file (default: sources/mining.yaml)")
+    p_mine.add_argument("--limit", type=int, help="Only the first N passages (for a quick test)")
+    p_mine.add_argument("--overwrite", action="store_true")
+    p_mine.add_argument("--min-passages", type=int, default=5, help="inventory: drop rarer terms")
+    p_mine.add_argument("--top", type=int, default=40, help="inventory: rows to print per list")
+    p_mine.set_defaults(func=cmd_mine)
 
     args = parser.parse_args(argv)
     if getattr(args, "data_dir", None):

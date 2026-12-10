@@ -32,7 +32,8 @@ BOILERPLATE: dict[str, list[re.Pattern[str]]] = {
     "az_luminaria": [
         re.compile(p, re.I)
         for p in (
-            r"^Lee en español\.?$",
+            r"^Leer? en español\.?$",
+            r"^Credits?(:.{0,80})?$",
             r"^Read in English\.?$",
             r"^Republish this story.*$",
         )

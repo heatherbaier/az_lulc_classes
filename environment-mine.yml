@@ -1,0 +1,41 @@
+# Part B environment (`azcorpus mine ...`): spaCy, gensim, PyTorch with CUDA,
+# sentence-transformers, GLiNER, BERTopic. Separate from environment.yml so the
+# corpus tools stay light.
+#
+# Create on Sol (the GPU build of PyTorch needs a CUDA version; login nodes have
+# no GPU, so tell mamba which one to target):
+#   module load mamba/latest
+#   CONDA_OVERRIDE_CUDA=12.4 mamba env create -f environment-mine.yml
+#   source activate azcorpus-mine
+#
+# Model weights download from Hugging Face on first use into $HF_HOME; point it at
+# scratch or /data rather than your home quota, e.g. export HF_HOME=/scratch/$USER/hf
+name: azcorpus-mine
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - pydantic>=2.5
+  - pyarrow>=14
+  - requests>=2.31
+  - pyyaml>=6
+  - huggingface_hub>=1.0
+  - datasketch>=1.6
+  - pandas
+  - numpy
+  - pytorch-gpu
+  - cuda-version=12.4
+  - spacy>=3.7
+  - spacy-model-en_core_web_sm
+  - gensim>=4.3
+  - networkx>=3
+  - sentence-transformers>=3
+  - sentencepiece
+  - tiktoken
+  - protobuf
+  - bertopic
+  - pytest>=8
+  - pip
+  - pip:
+      - gliner>=0.2.20
+      - -e .

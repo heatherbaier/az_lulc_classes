@@ -17,6 +17,10 @@ dependencies = [
 dev = ["pytest>=8"]
 # Optional: PDF text extraction for sources that give PDFs (heavy; installs torch).
 extract = ["docling", "ocrmypdf"]
+# Part B text mining (`azcorpus mine`). On the HPC use environment-mine.yml instead,
+# which installs a CUDA build of PyTorch.
+mine = ["spacy>=3.7", "gensim>=4.3", "networkx>=3", "sentence-transformers>=3", "gliner>=0.2.20",
+        "sentencepiece", "tiktoken", "protobuf", "bertopic"]
 
 [project.scripts]
 azcorpus = "azcorpus.cli:main"
