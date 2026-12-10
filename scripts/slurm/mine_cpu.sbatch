@@ -1,5 +1,5 @@
 #!/bin/bash
-# Part B, CPU steps: workset, noun chunks, phrases.
+# Part B, CPU steps: workset, noun chunks, background noun chunks, phrases, inventory.
 #
 #   sbatch --export=ALL,CORPUS=v0.5 scripts/slurm/mine_cpu.sbatch
 #
@@ -25,6 +25,7 @@ if [ ! -f "$DATA/mining/$WORKSET/workset.parquet" ]; then
   azcorpus mine workset "$CORPUS" --name "$WORKSET" --data-dir "$DATA"
 fi
 azcorpus mine nouns "$WORKSET" --data-dir "$DATA"
+azcorpus mine background "$WORKSET" --data-dir "$DATA"
 azcorpus mine phrases "$WORKSET" --data-dir "$DATA"
 azcorpus mine inventory "$WORKSET" --data-dir "$DATA" > "$DATA/mining/$WORKSET/inventory_cpu.txt"
 echo "done: $DATA/mining/$WORKSET"

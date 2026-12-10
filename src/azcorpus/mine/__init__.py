@@ -4,6 +4,7 @@ Steps write into <data_dir>/mining/<workset>/, one file set per step:
 
   workset   which corpus passages Part B uses, with weights       workset.parquet
   nouns     spaCy noun chunks per passage                         terms_noun_chunks.parquet
+  background  noun chunks of rejected (not-land) passages          terms_background.parquet
   phrases   gensim collocations (bigrams, trigrams)               phrases.parquet, terms_phrases.parquet
   embed     sentence-transformer passage embeddings (GPU)         embeddings.npy
   keyphrases  KeyBERT-style top noun chunks per passage (GPU)     terms_keyphrases.parquet
@@ -56,11 +57,22 @@ _SPACE = re.compile(r"[\s\-‐–—_/]+")
 _EDGE = re.compile(r"^[^\w]+|[^\w]+$")
 
 
+# Words that end in -s but are singular (or have no singular): left as they are.
+_INVARIANT = {
+    "species", "series", "means", "news", "headquarters", "corps", "physics", "economics",
+    "politics", "ethics", "logistics", "mathematics", "hydraulics", "aesthetics", "lens", "gas",
+    "canvas", "atlas", "bias", "alias", "chaos", "cosmos", "biomass", "always", "perhaps",
+    "whereas", "thus", "various", "previous", "numerous", "plus", "basis", "outskirts",
+    "surroundings", "premises", "earnings", "proceeds", "savings", "riches", "remains",
+}
+
+
 def singular(word: str) -> str:
     """Light, rule-based singular for the last word of a term, applied the same way
     to every method so their terms merge: 'orchards' -> 'orchard', 'communities' ->
-    'community'. Leaves -ss/-us/-is words alone ('grass', 'cactus', 'analysis')."""
-    if len(word) <= 3 or word.endswith(("ss", "us", "is")):
+    'community'. Leaves -ss/-us/-is words alone ('grass', 'cactus', 'analysis'),
+    and words like 'species' and 'series' (_INVARIANT)."""
+    if len(word) <= 3 or word in _INVARIANT or word.endswith(("ss", "us", "is")):
         return word
     if word.endswith("ies") and len(word) > 4:
         return word[:-3] + "y"

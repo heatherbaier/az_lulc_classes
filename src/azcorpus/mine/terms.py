@@ -4,6 +4,8 @@ Every extractor writes the same long table, one row per (passage, term):
   passage_id, term (normalized, see azcorpus.mine.normalize_term), surface (as
   written, first occurrence), label (GLiNER only), score (method-specific, or null)
 
+  background  the same noun chunks from passages the corpus build rejected as not
+              about land (its audit sample); the inventory's land-association score.
   nouns       spaCy noun chunks, leading determiners/numbers dropped. Broad recall:
               every noun phrase, land-related or not; the inventory and later
               steps sort them out.
@@ -113,15 +115,17 @@ def chunk_term(chunk: Any, max_words: int, keep_proper_nouns: bool) -> tuple[str
     return term, surface
 
 
-def nouns(workset: str, config: dict[str, Any], limit: int | None = None) -> dict[str, Any]:
+def _load_spacy(cfg: dict[str, Any]) -> tuple[Any, int]:
     import spacy
 
-    cfg = config.get("noun_chunks") or {}
     nlp = spacy.load(cfg.get("spacy_model", "en_core_web_sm"), disable=["ner", "lemmatizer"])
-    n_process = cfg.get("n_process") or int(os.environ.get("SLURM_CPUS_PER_TASK", "1"))
-    writer = TermWriter(workset, "noun_chunks")
+    return nlp, cfg.get("n_process") or int(os.environ.get("SLURM_CPUS_PER_TASK", "1"))
+
+
+def _extract_chunks(nlp: Any, n_process: int, cfg: dict[str, Any], batches: Any, writer: "TermWriter",
+                    label: str) -> int:
     started, n = time.time(), 0
-    for ids, texts in iter_passages(workset, limit):
+    for ids, texts in batches:
         docs = nlp.pipe(texts, batch_size=cfg.get("batch_size", 256), n_process=n_process)
         for pid, doc in zip(ids, docs):
             seen: set[str] = set()
@@ -131,11 +135,49 @@ def nouns(workset: str, config: dict[str, Any], limit: int | None = None) -> dic
                     seen.add(hit[0])
                     writer.add(pid, hit[0], hit[1])
         n += len(ids)
-        log.info("noun chunks: %d passages (%.0f/s)", n, n / (time.time() - started))
+        log.info("%s: %d passages (%.0f/s)", label, n, n / (time.time() - started))
+    return n
+
+
+def nouns(workset: str, config: dict[str, Any], limit: int | None = None) -> dict[str, Any]:
+    cfg = config.get("noun_chunks") or {}
+    nlp, n_process = _load_spacy(cfg)
+    writer = TermWriter(workset, "noun_chunks")
+    started = time.time()
+    n = _extract_chunks(nlp, n_process, cfg, iter_passages(workset, limit), writer, "noun chunks")
     rows = writer.close()
     info = {"settings": cfg, "n_process": n_process, "passages": n, "rows": rows,
             "seconds": round(time.time() - started)}
     write_manifest(workset, "nouns", info)
+    return info
+
+
+def background(workset: str, config: dict[str, Any], limit: int | None = None) -> dict[str, Any]:
+    """Noun chunks from passages the corpus build rejected as not about land
+    (its audit sample, `passages_rejected_sample.parquet`, rejected only for
+    no_land_terms, in region). The inventory compares term rates in the workset against
+    these to score how strongly a term is tied to land text: report vocabulary
+    ("section", "comment", "table") is common in both and scores low."""
+    import json
+
+    from azcorpus.store import data_dir
+
+    corpus = json.loads(require(workset, "workset.manifest.json", "workset").read_text())["corpus_version"]
+    path = data_dir() / "corpus" / corpus / "passages_rejected_sample.parquet"
+    table = pq.read_table(path, columns=["passage_id", "reject_reasons", "in_region", "text"]).to_pylist()
+    # Same region as the workset, so place names do not look "land-associated" merely
+    # because the workset is regional.
+    rows = [r for r in table if r["reject_reasons"] == ["no_land_terms"] and r["in_region"]][:limit]
+    cfg = config.get("noun_chunks") or {}
+    nlp, n_process = _load_spacy(cfg)
+    writer = TermWriter(workset, "background")
+    started = time.time()
+    chunks = [rows[i : i + READ_BATCH] for i in range(0, len(rows), READ_BATCH)]
+    batches = (([r["passage_id"] for r in c], [r["text"] for r in c]) for c in chunks)
+    n = _extract_chunks(nlp, n_process, cfg, batches, writer, "background")
+    info = {"corpus_version": corpus, "passages": n, "rows": writer.close(),
+            "seconds": round(time.time() - started)}
+    write_manifest(workset, "background", info)
     return info
 
 

@@ -141,12 +141,13 @@ and each step writes into `data/mining/<workset>/` with a manifest.
 | Step | Where | Output |
 |---|---|---|
 | `azcorpus mine workset v0.5` | CPU, minutes | in-region passages, capped at 200 per NEPATEC project or document, with weights |
-| `azcorpus mine nouns v0.5` | CPU, ~20–30 min on 16 cores | spaCy noun chunks per passage |
+| `azcorpus mine nouns v0.5` | CPU, ~5–10 min on 16 cores | spaCy noun chunks per passage |
+| `azcorpus mine background v0.5` | CPU, minutes | the same, for in-region passages the build rejected as not about land; gives each term a land-association score |
 | `azcorpus mine phrases v0.5` | CPU | multi-word collocations (gensim, NPMI) |
 | `azcorpus mine embed v0.5` | GPU | passage embeddings (reused by BERTopic) |
 | `azcorpus mine keyphrases v0.5` | GPU | top noun chunks per passage, KeyBERT-style |
 | `azcorpus mine gliner v0.5` | GPU, the slowest step | zero-shot land-type entities |
-| `azcorpus mine inventory v0.5` | CPU | one table of every term, with counts by method, source type and decade, and whether the seed lexicon has it |
+| `azcorpus mine inventory v0.5` | CPU | one table of every term: counts by method, source type and decade, land association, whether it is a name, and whether the seed lexicon has it |
 
 Every step takes `--limit N` to try it on the first N passages. On Sol:
 
