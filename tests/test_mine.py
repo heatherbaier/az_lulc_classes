@@ -48,6 +48,8 @@ def test_normalize_term():
     assert normalize_term("United States") == "united states"
     assert normalize_term("communities") == "community" and normalize_term("grass") == "grass"
     assert normalize_term("right_of_way") == "right of way"
+    assert normalize_term("species") == "species" and normalize_term("endangered species") == "endangered species"
+    assert normalize_term("time series") == "time series"
 
 
 def test_workset_caps_groups_and_weights():
@@ -141,3 +143,26 @@ def test_is_name():
 
     assert is_name("Colorado River") and is_name("Glen Canyon Dam") and is_name("Lake of the Woods")
     assert not is_name("pecan orchards") and not is_name("Orchards") and not is_name("Pecan orchards")
+
+
+def test_land_association_and_names():
+    _corpus()
+    make_workset("v1", None, {"workset": {"cap_per_group": 3}})
+    pids = [r["passage_id"] for r in read_workset("v1").to_pylist()]
+    out = run_dir("v1")
+
+    def write(name, rows):
+        pq.write_table(pa.Table.from_pylist(
+            [{"passage_id": p, "term": normalize_term(t), "surface": t, "label": None, "score": None} for p, t in rows],
+            schema=TERM_SCHEMA), out / f"terms_{name}.parquet")
+
+    # every workset passage mentions both; only "section" is also common in background text
+    write("noun_chunks", [(p, t) for p in pids for t in ("pecan orchards", "section", "Lake Mead", "Lake Mead")]
+          + [(p, "Affected Environment") for p in pids] + [(p, "affected environment") for p in pids[:1]])
+    write("background", [(f"bg{i}", "section") for i in range(40)] + [(f"bg{i}", "comment") for i in range(40)])
+    inventory("v1", min_passages=1)
+    inv = {r["term"]: r for r in pq.read_table(out / "term_inventory.parquet").to_pylist()}
+    assert inv["pecan orchard"]["land_assoc"] > 2 > inv["section"]["land_assoc"]
+    assert inv["section"]["bg_passages"] == 40
+    assert inv["lake mead"]["is_name"]  # "Mead" is always capitalized
+    assert not inv["affected environment"]["is_name"]  # a heading: its words also appear in lower case

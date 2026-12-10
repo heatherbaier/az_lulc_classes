@@ -174,7 +174,7 @@ def cmd_mine(args: argparse.Namespace) -> None:
         return
     from azcorpus.mine import terms
 
-    func = {"nouns": terms.nouns, "phrases": terms.phrases, "embed": terms.embed,
+    func = {"nouns": terms.nouns, "background": terms.background, "phrases": terms.phrases, "embed": terms.embed,
             "keyphrases": terms.keyphrases, "gliner": terms.gliner}[step]
     info = func(args.target, config, limit=args.limit)
     print(json.dumps({k: v for k, v in info.items() if k != "settings"}, indent=2, default=str))
@@ -223,7 +223,7 @@ def main(argv: list[str] | None = None) -> None:
         help="Part B: workset, term extraction, embeddings, inventory (needs environment-mine.yml)",
     )
     p_mine.add_argument(
-        "step", choices=["workset", "nouns", "phrases", "embed", "keyphrases", "gliner", "inventory"],
+        "step", choices=["workset", "nouns", "background", "phrases", "embed", "keyphrases", "gliner", "inventory"],
         help="workset takes a corpus version; every other step takes a workset name",
     )
     p_mine.add_argument("target", help="Corpus version (workset step) or workset name (other steps)")
